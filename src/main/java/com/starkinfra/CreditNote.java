@@ -838,7 +838,7 @@ public final class CreditNote extends Resource {
      * The CreditNote.TemplateReplacements object carries the values that fill the placeholders of the contract template.
      * Its keys are free and depend on the template. It is a Map so that the keys are sent exactly as written and every key
      * of an API response is kept. Entries with null values are not sent. Numbers read from a response are Double
-     * (ex: 2 comes back as 2.0), as with any Map<String, Object> parsed from JSON.
+     * (ex: 2 comes back as 2.0), as with any {@code Map<String, Object>} parsed from JSON.
      * <p>
      * Parameters:
      * key [string]: name of the placeholder, in camelCase. ex: "guarantorName"
