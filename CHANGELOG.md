@@ -13,6 +13,8 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 
 ## [Unreleased]
+
+## [0.25.0] - 2026-12-02
 ### Added
 - templateReplacements parameter to CreditNote, typed as CreditNote.TemplateReplacements (a HashMap of free keys; a plain HashMap is still accepted and sent identically)
 - IssuingCard.updateMulti method, to update several cards in one request (PATCH /v2/issuing-card)
