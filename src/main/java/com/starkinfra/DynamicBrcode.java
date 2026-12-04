@@ -497,7 +497,7 @@ public final class DynamicBrcode extends Resource {
      * <p>
      * Parameters:
      * @param uuid [string]: unique uuid of the DynamicBrcode, passed as a path variable in the DynamicBrcode Read request. ex: "4e2eab725ddd495f9c98ffd97440702d"
-     * @param signature [string]: base-64 digital signature received at response header "Digital-Signature"
+     * @param signature [string]: base-64 digital signature received at response header "digital-signature"
      * @param user [Organization/Project object, default null]: Organization or Project object. Not necessary if starkinfra.Settings.user was set before function call
      * <p>
      * Return:
@@ -519,7 +519,7 @@ public final class DynamicBrcode extends Resource {
      * <p>
      * Parameters:
      * @param uuid [string]: unique uuid of the DynamicBrcode, passed as a path variable in the DynamicBrcode Read request. ex: "4e2eab725ddd495f9c98ffd97440702d"
-     * @param signature [string]: base-64 digital signature received at response header "Digital-Signature"
+     * @param signature [string]: base-64 digital signature received at response header "digital-signature"
      * <p>
      * Return:
      * @return DynamicBrcode object with updated attributes

@@ -527,7 +527,7 @@ public class IssuingToken extends Resource {
      * <p>
      * Parameters:
      * @param content [string]: response content from request received at user endpoint (not parsed)
-     * @param signature [string]: base-64 digital signature received at response header "Digital-Signature"
+     * @param signature [string]: base-64 digital signature received at response header "digital-signature"
      * <p>
      * Return:
      * @return Parsed IssuingToken object
@@ -546,7 +546,7 @@ public class IssuingToken extends Resource {
      * <p>
      * Parameters:
      * @param content [string]: response content from request received at user endpoint (not parsed)
-     * @param signature [string]: base-64 digital signature received at response header "Digital-Signature"
+     * @param signature [string]: base-64 digital signature received at response header "digital-signature"
      * @param user [Organization/Project object, default null]: Organization or Project object. Not necessary if starkinfra.user was set before function call
      * <p>
      * Return:

@@ -1149,11 +1149,15 @@ If you do not approve or decline the authorization within 2 seconds, the authori
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is the method you made to get the events posted to your tokenActivationUrl endpoint
 
 String content = request.content.toString();
-String signature = request.headers.get("Digital-Signature");
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
+String signature = headers.get("digital-signature");
 
 IssuingToken event = IssuingToken.parse(content, signature);
 
@@ -1184,11 +1188,15 @@ Remember to pass the signature header so the SDK can make sure it's Stark Infra 
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is the method you made to get the events posted to your tokenActivationUrl endpoint
 
 String content = request.content.toString();
-String signature = request.headers.get("Digital-Signature");
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
+String signature = headers.get("digital-signature");
 
 IssuingTokenActivation event = IssuingTokenActivation.parse(content, signature);
 ```
@@ -1343,11 +1351,15 @@ If you do not approve or decline the authorization within 2 seconds, the authori
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is the method you made to get the events posted to your tokenActivationUrl endpoint
 
 String content = request.content.toString();
-String signature = request.headers.get("Digital-Signature");
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
+String signature = headers.get("digital-signature");
 
 IssuingAuthorization event = IssuingAuthorization.parse(content, signature);
 
@@ -1788,11 +1800,15 @@ If you do not approve or decline the authorization within 1 second, the authoriz
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is your handler to listen for authorization requests
 
 String content = request.content.toString();
-String signature = request.headers.get("Digital-Signature");
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
+String signature = headers.get("digital-signature");
 
 PixRequest request = PixRequest.parse(content, signature);
 
@@ -1902,11 +1918,15 @@ If you do not approve or decline the authorization within 1 second, the authoriz
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is your handler to listen for authorization requests
 
 String content = request.content.toString();
-String signature = request.headers.get("Digital-Signature");
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
+String signature = headers.get("digital-signature");
 
 PixReversal request = PixReversal.parse(content, signature);
 
@@ -2083,11 +2103,15 @@ If the provided digital signature does not check out with the Stark Infra public
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is your handler to listen for events sent to your subscription url
 
 String content = request.content.toString();
-String signature = request.headers.get("Digital-Signature");
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
+String signature = headers.get("digital-signature");
 
 PixPullSubscription subscription = PixPullSubscription.parse(content, signature);
 
@@ -2167,11 +2191,15 @@ If you do not approve or decline the authorization within 1 second, the authoriz
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is your handler to listen for authorization requests
 
 String content = request.content.toString();
-String signature = request.headers.get("Digital-Signature");
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
+String signature = headers.get("digital-signature");
 
 PixPullRequest pullRequest = PixPullRequest.parse(content, signature);
 
@@ -3305,12 +3333,16 @@ If the provided digital signature does not check out with the StarkInfra public 
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is the method you made to listen to BR Code reads made to your registered endpoint
 
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
 String uuid = DynamicBrcode.verify(
     getUuid(request.url); // you should implement this method to extract the uuid from the request's URL
-    request.headers.get("Digital-Signature")
+    headers.get("digital-signature")
 );
 ```
 
@@ -3325,12 +3357,16 @@ and with an HTTP status code 200.
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is the method you made to get the events posted to your webhook
 
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
 String uuid = DynamicBrcode.verify(
     getUuid(request.url); // you should implement this method to extract the uuid from the request's URL 
-    request.headers.get("Digital-Signature")
+    headers.get("digital-signature")
 );
 
 Invoice invoice = getMyInvoice(uuid) # you should implement this method to get the information of the BR Code from its uuid
@@ -3368,12 +3404,16 @@ within 5 seconds and with an HTTP status code 200.
 
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is the method you made to listen to BR Code reads made to your registered endpoint
 
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
 String uuid = DynamicBrcode.verify(
     getUuid(request.url); // you should implement this method to extract the uuid from the request's URL 
-    request.headers.get("Digital-Signature")
+    headers.get("digital-signature")
 );
 
 Invoice invoice = getMyInvoice(uuid) // you should implement this method to get the information of the BR Code from its uuid
@@ -4886,13 +4926,24 @@ System.out.println(webhook);
 It's easy to process events delivered to your Webhook endpoint.
 Remember to pass the signature header so the SDK can make sure it was StarkInfra that sent you the event.
 
+In the HTTP/2 protocol, header names always arrive in lowercase
+(RFC 9113 §8.2.1). Therefore, the signature header appears as
+`digital-signature` instead of `Digital-Signature`. When looking it up, do not
+distinguish between uppercase and lowercase letters, as in the example below;
+otherwise, your endpoint may reject valid events for considering the signature
+missing.
+
 ```java
 import com.starkinfra.*;
+import java.util.Map;
+import java.util.TreeMap;
 
 Request request = Listener.listen(); // this is the method you made to get the events posted to your webhook
 
 String content = request.content.toString();
-String signature = request.headers.get("Digital-Signature");
+Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+headers.putAll(request.headers);
+String signature = headers.get("digital-signature");
 
 Event event = Event.parse(content, signature);
 if (event.subscription.contains("pix-request")) {
