@@ -13,6 +13,8 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 
 ## [Unreleased]
+
+## [0.25.1] - 2026-12-07
 ### Changed
 - updated starkcore to v0.7.1, which fetches the Stark public key again when a signature verification fails
 
