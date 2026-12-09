@@ -82,6 +82,7 @@ This SDK version is compatible with the Stark Infra API v2.
     - [Webhook](#create-a-webhook-subscription): Configure your webhook endpoints and subscriptions
     - [WebhookEvents](#process-webhook-events): Manage Webhook events
     - [WebhookEventAttempts](#query-failed-webhook-event-delivery-attempts-information): Query failed webhook event deliveries
+    - [PublicKeys](#query-stark-infra-public-keys): Public keys used by Stark Infra to sign its responses
   - [Request](#request):  Send a custom request to Stark Infra. This can be used to access features that haven't been mapped yet.
 - [Handling errors](#handling-errors)
 - [Help and Feedback](#help-and-feedback)
@@ -5015,6 +5016,21 @@ import com.starkinfra.*;
 Event.Attempt attempt = Event.Attempt.get("1616161616161616");
 
 System.out.println(attempt);
+```
+
+### Query Stark Infra public keys
+
+You can query the public keys Stark Infra uses to sign its responses, such as webhook messages. The most recent key is the one currently in use.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+
+Generator<PublicKey> publicKeys = PublicKey.query();
+
+for (PublicKey publicKey : publicKeys) {
+    System.out.println(publicKey);
+}
 ```
 
 # Request
