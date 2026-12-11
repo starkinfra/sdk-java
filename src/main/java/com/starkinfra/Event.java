@@ -608,7 +608,7 @@ public class Event extends Resource {
      * <p>
      * Parameters:
      * @param content [String]: response content from request received at user endpoint (not parsed)
-     * @param signature [String]: base-64 digital signature received at response header "Digital-Signature"
+     * @param signature [String]: base-64 digital signature received at response header "digital-signature"
      * @param user [Organization/Project object, default null]: Organization or Project object. Not necessary if starkinfra.Settings.user was set before function call
      * <p>
      * Return:
@@ -637,7 +637,7 @@ public class Event extends Resource {
      * <p>
      * Parameters:
      * @param content [String]: response content from request received at user endpoint (not parsed)
-     * @param signature [String]: base-64 digital signature received at response header "Digital-Signature"
+     * @param signature [String]: base-64 digital signature received at response header "digital-signature"
      * <p>
      * Return:
      * @return Event object with updated attributes
