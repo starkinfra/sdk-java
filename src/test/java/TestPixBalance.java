@@ -16,4 +16,12 @@ public class TestPixBalance {
         Assert.assertNotNull(balance.id);
         Assert.assertNotNull(balance.currency);
     }
+
+    @Test
+    public void testGetWithApiClient() throws Exception {
+        PixBalance balance = PixBalance.get(utils.User.defaultApiClient());
+        System.out.println(balance);
+        Assert.assertNotNull(balance.id);
+        Assert.assertNotNull(balance.currency);
+    }
 }
