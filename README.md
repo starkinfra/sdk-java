@@ -74,6 +74,8 @@ This SDK version is compatible with the Stark Infra API v2.
     - [StrJudicialRequest](#create-strjudicialrequests): Register judicial deposits
     - [StrBacenPayment](#create-strbacenpayments): Pay a charge issued by the BCB
     - [StrBacenPaymentRequest](#query-strbacenpaymentrequests): Read the charges the BCB issued to your institution
+    - [StrBalance](#query-strbalances): Read the balances of your treasury accounts
+    - [StrNotification](#query-strnotifications): Read the operational events STR published to your institution
   - [Lending](#lending)
     - [CreditNote](#create-creditnotes): Create credit notes
     - [CreditPreview](#create-creditpreviews): Create credit previews
@@ -4485,6 +4487,61 @@ import com.starkinfra.*;
 StrBacenPaymentRequest.Log log = StrBacenPaymentRequest.Log.get("5718398139318272");
 
 System.out.println(log);
+```
+
+### Query StrBalances
+
+A StrBalance is the current balance of one of your treasury accounts at the BCB, either "settlement" or "electronic". It is read only.
+The route is not paginated: a single request returns every account. An empty or short iteration does not prove that there is no balance, because the Core ends a query silently on a network failure or a timeout; in that case, repeat the call.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+
+Generator<StrBalance> balances = StrBalance.query();
+
+for (StrBalance balance : balances){
+    System.out.println(balance);
+}
+```
+
+### Query StrNotifications
+
+A StrNotification is an operational event STR publishes to your institution, such as the session opening and closing or a published balance. It is read only.
+You can query multiple notifications according to filters. An empty or short iteration does not prove that a notification does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("referenceDate", "2022-01-01");
+params.put("types", new String[] {"strOpen", "strClose"});
+
+Generator<StrNotification> notifications = StrNotification.query(params);
+
+for (StrNotification notification : notifications){
+    System.out.println(notification);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+A number inside `metadata` arrives as a `Double`.
+
+### Get a StrNotification
+
+After its arrival, information on a notification may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrNotification notification = StrNotification.get("4644337115725824");
+
+System.out.println(notification);
 ```
 
 ## Lending
