@@ -64,6 +64,9 @@ This SDK version is compatible with the Stark Infra API v2.
     - [DynamicBrcode](#create-dynamicbrcodes): Create dynamic Pix BR Codes
     - [BrcodePreview](#create-brcodepreviews): Read data from BR Codes before paying them
     - [PixDispute](#create-pixdisputes): Create Pix Disputes
+  - [STR](#str)
+    - [StrTedRequest](#create-strtedrequests): Send TED transfers through STR
+    - [StrTedReversal](#create-strtedreversals): Reverse TED transfers received through STR
   - [Lending](#lending)
     - [CreditNote](#create-creditnotes): Create credit notes
     - [CreditPreview](#create-creditpreviews): Create credit previews
@@ -3551,6 +3554,234 @@ You can also get a specific log by its id.
 import com.starkinfra.*;
 
 PixDispute.Log log = PixDispute.Log.get("6532638269505536");
+
+System.out.println(log);
+```
+
+## STR
+
+The STR resources move money through the Brazilian Central Bank's reserve transfer system. The SDK sends what you give it and the API validates it.
+Dates in the filters are strings in the format `"2022-01-01"`, lists in the filters are `List<String>` or `String[]`, the `tags` of a `Map` are a `String[]`, and amounts are in cents.
+Amounts in a `Map` may be an `Integer` or a `Long`; any other type, such as a `Double`, fails with a `ClassCastException` instead of being truncated.
+
+### Create StrTedRequests
+
+You can send TEDs to any institution registered at the Central Bank. Outbound requests are created with status "created" and queued for delivery to STR.
+
+**Note**: a refusal is an `InputErrors` (`com.starkcore.error.InputErrors`) with at least one code in `errors`. If any code is `repeatedExternalId`,
+that entity already exists, even on the first call (another process, a retry or a resend by the HTTP client can have created it): look it up with `page`
+by `externalIds` and never create it again with another `externalId`. Any other code means the batch was not created. An `InputErrors` without codes,
+an `InternalServerError`, an `UnknownError`, an `IOException` (a dropped connection or a timeout) and an exception thrown while reading the response
+(a 2xx other than 200 surfaces as a `NullPointerException`, or as an `AssertionError` when assertions are enabled, and a `catch (Exception)` does not catch the second case)
+leave the outcome unknown: repeat the call with the same `externalId`, look the batch up with `page` (following the cursor), filtering by `externalIds`,
+and resend only the ones that are missing. Do not use `query` for this lookup: it ends the iteration silently on a network failure
+or a timeout, so an empty or short iteration does not prove that the entity does not exist.
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrTedRequest> requests = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-ted-1");
+data.put("senderAccountNumber", "76543-8");
+data.put("senderBranchCode", "1234");
+data.put("senderAccountType", "checking");
+data.put("senderName", "Jamie Lannister");
+data.put("senderTaxId", "012.345.678-90");
+data.put("receiverBankCode", "341");
+data.put("receiverAccountNumber", "12345-6");
+data.put("receiverBranchCode", "0001");
+data.put("receiverAccountType", "checking");
+data.put("receiverName", "Arya Stark");
+data.put("receiverTaxId", "123.456.789-09");
+data.put("description", "Invoice 1234");
+data.put("tags", new String[] {"invoice-1234"});
+requests.add(new StrTedRequest(data));
+
+requests = StrTedRequest.create(requests);
+
+for (StrTedRequest request : requests){
+    System.out.println(request);
+}
+```
+
+### Query StrTedRequests
+
+You can query multiple TED requests according to filters. An empty or short iteration does not prove that a TED request does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"invoice-1234"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-ted-1"});
+
+Generator<StrTedRequest> requests = StrTedRequest.query(params);
+
+for (StrTedRequest request : requests){
+    System.out.println(request);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrTedRequest
+
+After its creation, information on a TED request may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrTedRequest request = StrTedRequest.get("5155165527080960");
+
+System.out.println(request);
+```
+
+### Query StrTedRequest logs
+
+Every change of a StrTedRequest creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrTedRequest.Log> logs = StrTedRequest.Log.query(params);
+
+for (StrTedRequest.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrTedRequest log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrTedRequest.Log log = StrTedRequest.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrTedReversals
+
+You can reverse, fully or partially, a TED your institution received. The original operation is identified by its `endToEndId`.
+
+**Note**: the same rules of the StrTedRequest apply. A refusal is an `InputErrors` with at least one code. If any code is `repeatedExternalId`,
+the reversal already exists, even on the first call: look it up with `page` by `externalIds` and never create it again with another `externalId`.
+Any other code means the batch was not created. After any other outcome, repeat the call with the same `externalId`, look the batch up with `page`,
+and resend only the ones that are missing.
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrTedReversal> reversals = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-reversal-1");
+data.put("endToEndId", "STR20220101000000001");
+data.put("reason", "invalidAccount");
+data.put("description", "Wrong account");
+data.put("tags", new String[] {"reversals"});
+reversals.add(new StrTedReversal(data));
+
+reversals = StrTedReversal.create(reversals);
+
+for (StrTedReversal reversal : reversals){
+    System.out.println(reversal);
+}
+```
+
+### Query StrTedReversals
+
+You can query multiple TED reversals according to filters. An empty or short iteration does not prove that a TED reversal does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"reversals"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-reversal-1"});
+
+Generator<StrTedReversal> reversals = StrTedReversal.query(params);
+
+for (StrTedReversal reversal : reversals){
+    System.out.println(reversal);
+}
+```
+
+### Get a StrTedReversal
+
+After its creation, information on a TED reversal may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrTedReversal reversal = StrTedReversal.get("6280549418565632");
+
+System.out.println(reversal);
+```
+
+### Query StrTedReversal logs
+
+Every change of a StrTedReversal creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrTedReversal.Log> logs = StrTedReversal.Log.query(params);
+
+for (StrTedReversal.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrTedReversal log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrTedReversal.Log log = StrTedReversal.Log.get("5718398139318272");
 
 System.out.println(log);
 ```

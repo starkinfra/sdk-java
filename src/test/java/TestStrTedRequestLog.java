@@ -1,0 +1,41 @@
+import com.starkinfra.Settings;
+import com.starkinfra.StrTedRequest;
+import org.junit.Assert;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.HashMap;
+
+
+// Sandbox tests: they do nothing unless STR_SANDBOX=1.
+public class TestStrTedRequestLog {
+
+    @Before
+    public void setUp() throws Exception {
+        Assume.assumeTrue("set STR_SANDBOX=1 to call the STR sandbox", "1".equals(System.getenv("STR_SANDBOX")));
+        Settings.user = utils.User.defaultProject();
+    }
+
+    @Test
+    public void testPage() throws Exception {
+        HashMap<String, Object> params = new HashMap<>();
+        params.put("limit", 2);
+
+        StrTedRequest.Log.Page page = StrTedRequest.Log.page(params);
+
+        Assert.assertTrue(page.logs.size() <= 2);
+    }
+
+    @Test
+    public void testPageAndGet() throws Exception {
+        HashMap<String, Object> params = new HashMap<>();
+        params.put("limit", 1);
+        StrTedRequest.Log.Page page = StrTedRequest.Log.page(params);
+        Assume.assumeFalse("no TED request log in the sandbox", page.logs.isEmpty());
+
+        StrTedRequest.Log log = StrTedRequest.Log.get(page.logs.get(0).id);
+
+        Assert.assertEquals(page.logs.get(0).id, log.id);
+    }
+}
