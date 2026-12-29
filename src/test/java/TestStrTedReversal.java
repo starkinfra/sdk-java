@@ -1,6 +1,8 @@
+import com.starkcore.user.User;
 import com.starkinfra.Settings;
 import com.starkinfra.StrTedRequest;
 import com.starkinfra.StrTedReversal;
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Assume;
 import org.junit.Before;
@@ -17,10 +19,18 @@ public class TestStrTedReversal {
 
     private static final long reversalAmount = 100;
 
+    private User previousUser;
+
     @Before
     public void setUp() throws Exception {
+        previousUser = Settings.user;
         Assume.assumeTrue("set STR_SANDBOX=1 to call the STR sandbox", "1".equals(System.getenv("STR_SANDBOX")));
         Settings.user = utils.User.defaultProject();
+    }
+
+    @After
+    public void tearDown() {
+        Settings.user = previousUser;
     }
 
     // These tests read with page: unlike query, it throws on a network failure instead of ending the iteration.
@@ -59,20 +69,25 @@ public class TestStrTedReversal {
         filter.put("endToEndIds", Arrays.asList(ted.endToEndId));
         filter.put("limit", 1);
         Assert.assertTrue("the TED must not be reversed yet", StrTedReversal.page(filter).reversals.isEmpty());
-        HashMap<String, Object> data = new HashMap<>();
-        data.put("amount", reversalAmount);
-        data.put("externalId", "str-ted-reversal-test-" + ted.id);
-        data.put("endToEndId", ted.endToEndId);
-        data.put("reason", "invalidAccount");
-        data.put("description", "Wrong account");
-        data.put("tags", new String[] {"reversals"});
+        String externalId = "str-ted-reversal-test-" + ted.id;
 
-        List<StrTedReversal> reversals = StrTedReversal.create(Arrays.asList(data));
+        List<StrTedReversal> reversals = StrTedReversal.create(Arrays.asList(exampleData(externalId, ted.endToEndId, reversalAmount)));
 
         Assert.assertEquals(1, reversals.size());
         Assert.assertEquals("created", reversals.get(0).status);
         Assert.assertEquals(Long.valueOf(reversalAmount), reversals.get(0).amount);
         Assert.assertEquals(ted.endToEndId, reversals.get(0).endToEndId);
-        Assert.assertEquals("str-ted-reversal-test-" + ted.id, reversals.get(0).externalId);
+        Assert.assertEquals(externalId, reversals.get(0).externalId);
+    }
+
+    static HashMap<String, Object> exampleData(String externalId, String endToEndId, long amount) {
+        HashMap<String, Object> data = new HashMap<>();
+        data.put("amount", amount);
+        data.put("externalId", externalId);
+        data.put("endToEndId", endToEndId);
+        data.put("reason", "invalidAccount");
+        data.put("description", "Wrong account");
+        data.put("tags", new String[] {"reversals"});
+        return data;
     }
 }

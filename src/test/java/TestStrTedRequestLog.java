@@ -1,5 +1,7 @@
+import com.starkcore.user.User;
 import com.starkinfra.Settings;
 import com.starkinfra.StrTedRequest;
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Assume;
 import org.junit.Before;
@@ -11,10 +13,18 @@ import java.util.HashMap;
 // Sandbox tests: they do nothing unless STR_SANDBOX=1.
 public class TestStrTedRequestLog {
 
+    private User previousUser;
+
     @Before
     public void setUp() throws Exception {
+        previousUser = Settings.user;
         Assume.assumeTrue("set STR_SANDBOX=1 to call the STR sandbox", "1".equals(System.getenv("STR_SANDBOX")));
         Settings.user = utils.User.defaultProject();
+    }
+
+    @After
+    public void tearDown() {
+        Settings.user = previousUser;
     }
 
     @Test

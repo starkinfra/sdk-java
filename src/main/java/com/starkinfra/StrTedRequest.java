@@ -175,7 +175,6 @@ public final class StrTedRequest extends Resource {
      * <p>
      * Reads only the input fields listed above. An unknown key is refused with an Exception. The amount accepts
      * a Long or an Integer; any other type, such as a Double, fails with a ClassCastException instead of being truncated.
-     * <p>
      * @param data [Map]: input fields of the StrTedRequest
      * @throws Exception if the Map has an unknown key
      */
@@ -232,8 +231,8 @@ public final class StrTedRequest extends Resource {
      * Retrieve StrTedRequests
      * <p>
      * Receive a generator of StrTedRequest objects previously created in the Stark Infra API.
-     * An empty or short iteration does not prove that an entity does not exist: on a network failure or a timeout
-     * the iteration ends silently, without an exception. After an unknown outcome, look entities up with page, following the cursor.
+     * An empty or short iteration does not prove that an entity does not exist, because the Core ends a query
+     * silently on a network failure or a timeout. Look entities up with page, following the cursor.
      * <p>
      * Parameters (optional):
      * @param params [Map of string to object, default null]: map of parameters for the query
@@ -311,16 +310,10 @@ public final class StrTedRequest extends Resource {
      * <p>
      * Send a list of StrTedRequest objects, or Maps with their input fields, for creation at the Stark Infra API.
      * <p>
-     * The SDK does not validate the input: the API does. A refusal is an InputErrors (com.starkcore.error.InputErrors)
-     * with at least one code in errors. If any code is repeatedExternalId, that entity already exists, even on the first call
-     * (another process, a retry or a resend by the HTTP client can have created it): look it up with page by externalIds and
-     * never create it again with another externalId. Any other code means the batch was not created.
-     * Every other outcome is unknown: an InputErrors without codes, an InternalServerError, an UnknownError,
-     * an IOException (a dropped connection or a timeout) and an exception thrown while reading the response, which includes
-     * a 2xx other than 200: it surfaces as a NullPointerException, or as an AssertionError when assertions are enabled,
-     * and a catch (Exception) does not catch the second case. After an unknown outcome, repeat the call with the same externalId.
-     * Look the batch up with page, following the cursor, filtering by externalIds, and resend only the missing ones with their same externalIds.
-     * Do not look it up with query: the Core ends a query silently on a network failure or a timeout, so an empty or short iteration does not prove that the entity does not exist.
+     * A refusal is an InputErrors with at least one code in errors. After any other failure the TEDs may have been created:
+     * look the batch up with page by externalIds (never query), then resend only the missing ones with their same externalIds, never new ones.
+     * A repeatedExternalId means that entity already exists, even on the first call.
+     * See "Handling errors" in the README.
      * <p>
      * Parameters (required):
      * @param requests [list of StrTedRequest objects or Maps]: list of StrTedRequest objects to be created in the API
@@ -426,8 +419,8 @@ public final class StrTedRequest extends Resource {
          * Retrieve StrTedRequest.Logs
          * <p>
          * Receive a generator of StrTedRequest.Log objects previously created in the Stark Infra API.
-         * An empty or short iteration does not prove that a log does not exist: on a network failure or a timeout
-         * the iteration ends silently, without an exception. After an unknown outcome, look logs up with page, following the cursor.
+         * An empty or short iteration does not prove that a log does not exist, because the Core ends a query
+         * silently on a network failure or a timeout. Look logs up with page, following the cursor.
          * <p>
          * Parameters (optional):
          * @param params [Map of string to object, default null]: map of parameters for the query
