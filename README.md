@@ -72,6 +72,8 @@ This SDK version is compatible with the Stark Infra API v2.
     - [StrInstitutionRequest](#create-strinstitutionrequests): Transfer funds to another STR participant
     - [StrInstitutionReversal](#create-strinstitutionreversals): Reverse institution requests received through STR
     - [StrJudicialRequest](#create-strjudicialrequests): Register judicial deposits
+    - [StrBacenPayment](#create-strbacenpayments): Pay a charge issued by the BCB
+    - [StrBacenPaymentRequest](#query-strbacenpaymentrequests): Read the charges the BCB issued to your institution
   - [Lending](#lending)
     - [CreditNote](#create-creditnotes): Create credit notes
     - [CreditPreview](#create-creditpreviews): Create credit previews
@@ -4306,6 +4308,181 @@ You can also get a specific log by its id.
 import com.starkinfra.*;
 
 StrJudicialRequest.Log log = StrJudicialRequest.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrBacenPayments
+
+You can pay a charge the BCB issued to your institution. The charge is identified by the `endToEndId` of the corresponding StrBacenPaymentRequest, which you send as the `originalEndToEndId`. The externalId must be unique per participant.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrBacenPayment> payments = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 12050);
+data.put("originalEndToEndId", "SLB20220101000000007");
+data.put("externalId", "my-bacen-payment-1");
+data.put("description", "STR fee");
+data.put("tags", new String[] {"fees"});
+payments.add(new StrBacenPayment(data));
+
+payments = StrBacenPayment.create(payments);
+
+for (StrBacenPayment payment : payments){
+    System.out.println(payment);
+}
+```
+
+### Query StrBacenPayments
+
+You can query multiple Bacen payments according to filters. An empty or short iteration does not prove that a Bacen payment does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"fees"});
+params.put("endToEndIds", new String[] {"STR20220101000000008"});
+params.put("externalIds", new String[] {"my-bacen-payment-1"});
+
+Generator<StrBacenPayment> payments = StrBacenPayment.query(params);
+
+for (StrBacenPayment payment : payments){
+    System.out.println(payment);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrBacenPayment
+
+After its creation, information on a Bacen payment may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrBacenPayment payment = StrBacenPayment.get("6755684520968192");
+
+System.out.println(payment);
+```
+
+### Query StrBacenPayment logs
+
+Every change of a StrBacenPayment creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrBacenPayment.Log> logs = StrBacenPayment.Log.query(params);
+
+for (StrBacenPayment.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrBacenPayment log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrBacenPayment.Log log = StrBacenPayment.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Query StrBacenPaymentRequests
+
+A StrBacenPaymentRequest is a charge the BCB issues to your institution. It is created by inbound STR messages, so it is read only: pay it with a [StrBacenPayment](#create-strbacenpayments).
+You can query multiple charges according to filters. An empty or short iteration does not prove that a charge does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"created"});
+params.put("endToEndIds", new String[] {"SLB20220101000000007"});
+
+Generator<StrBacenPaymentRequest> requests = StrBacenPaymentRequest.query(params);
+
+for (StrBacenPaymentRequest request : requests){
+    System.out.println(request);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrBacenPaymentRequest
+
+After its arrival, information on a charge may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrBacenPaymentRequest request = StrBacenPaymentRequest.get("5981626624917504");
+
+System.out.println(request);
+```
+
+### Query StrBacenPaymentRequest logs
+
+Every change of a StrBacenPaymentRequest creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"created", "canceled"});
+
+Generator<StrBacenPaymentRequest.Log> logs = StrBacenPaymentRequest.Log.query(params);
+
+for (StrBacenPaymentRequest.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrBacenPaymentRequest log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrBacenPaymentRequest.Log log = StrBacenPaymentRequest.Log.get("5718398139318272");
 
 System.out.println(log);
 ```
