@@ -217,6 +217,7 @@ public class TestStrTedRequest {
         expected.put("externalIds", "my-ted-1");
         Assert.assertEquals(expected, api.request(0).query);
         Assert.assertEquals("/v2/str-ted-request", api.request(0).path);
+        Assert.assertEquals("GET", api.request(0).method);
         FakeApi.assertSigned(user, api.request(0));
     }
 
@@ -314,6 +315,7 @@ public class TestStrTedRequest {
         List<StrTedRequest.Log> logs = drain(StrTedRequest.Log.query(params, user));
 
         Assert.assertEquals("/v2/str-ted-request/log", api.request(0).path);
+        Assert.assertEquals("GET", api.request(0).method);
         Map<String, String> expected = new TreeMap<>();
         expected.put("limit", "2");
         expected.put("after", "2022-01-01");
@@ -344,6 +346,9 @@ public class TestStrTedRequest {
         expected.put("limit", "1");
         expected.put("cursor", "previous-0");
         Assert.assertEquals(expected, api.request(0).query);
+        Assert.assertEquals("GET", api.request(0).method);
+        Assert.assertEquals("/v2/str-ted-request/log", api.request(0).path);
+        FakeApi.assertSigned(user, api.request(0));
     }
 
     @Test

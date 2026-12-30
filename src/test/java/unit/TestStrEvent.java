@@ -120,6 +120,43 @@ public class TestStrEvent {
         assertUnknown("str-statement", Event.get("5719405850615801", user));
     }
 
+    // base fixture subscription, new subscription name, expected event class
+    @Test
+    public void testANameContainingAStrNameTakesThatClass() throws Exception {
+        String[][] rows = {
+            {"str-ted-request.in", "str-ted-request-v2", "StrTedRequestEvent"},
+            {"str-bacen-payment-request", "str-bacen-payment-request-x", "StrBacenPaymentRequestEvent"},
+            {"str-bacen-payment", "str-bacen-payment-x", "StrBacenPaymentEvent"},
+            {"str-internal-request-scheduler", "str-internal-request-scheduler-v2", "StrInternalRequestSchedulerEvent"},
+            {"str-judicial-request.out", "str-judicial-request.in", "StrJudicialRequestEvent"}
+        };
+        for (String[] row : rows) {
+            JsonObject event = sentEvent(row[0]);
+            event.addProperty("subscription", row[1]);
+            api.reset(FakeApi.Reply.ok(wrap(event)));
+
+            Event parsed = Event.get("5719405850615801", user);
+
+            Class<?> expected = Class.forName("com.starkinfra.Event$" + row[2]);
+            Assert.assertSame(row[1], expected, parsed.getClass());
+        }
+    }
+
+    // The consequence of the containment: a log with another shape under a name that contains an STR name fails to decode.
+    @Test
+    public void testANameContainingAStrNameWithAnotherLogShapeThrows() throws Exception {
+        JsonObject event = undecodableAmount();
+        event.addProperty("subscription", "str-ted-request-v2");
+        api.reset(FakeApi.Reply.ok(wrap(event)));
+
+        try {
+            Event.get("5719405850615801", user);
+            Assert.fail("the event should not be returned");
+        } catch (com.google.gson.JsonSyntaxException expected) {
+            Assert.assertSame(com.google.gson.JsonSyntaxException.class, expected.getClass());
+        }
+    }
+
     @Test
     public void testExistingSubscriptionsKeepTheirClass() throws Exception {
         Object[][] rows = {

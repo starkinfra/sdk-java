@@ -54,8 +54,8 @@ public class TestStrInstitution {
         Assert.assertEquals(1, institutions.size());
         Assert.assertEquals("341", institutions.get(0).code);
         Assert.assertEquals("60701190", institutions.get(0).ispb);
-        Assert.assertEquals("ITAÚ UNIBANCO S.A.", institutions.get(0).name);
-        Assert.assertEquals("ITAÚ UNIBANCO S.A.", institutions.get(0).fullName);
+        Assert.assertEquals("ITA\u00da UNIBANCO S.A.", institutions.get(0).name);
+        Assert.assertEquals("ITA\u00da UNIBANCO S.A.", institutions.get(0).fullName);
     }
 
     @Test
@@ -71,6 +71,7 @@ public class TestStrInstitution {
 
         Assert.assertEquals(1, api.requestCount());
         Assert.assertEquals("/v2/str-institution", api.request(0).path);
+        Assert.assertEquals("GET", api.request(0).method);
         Map<String, String> expected = new TreeMap<String, String>();
         expected.put("limit", "50");
         expected.put("codes", "341,001");
@@ -107,6 +108,9 @@ public class TestStrInstitution {
         Method[] methods = StrInstitution.class.getDeclaredMethods();
         Assert.assertTrue(methods.length > 0);
         for (Method method : methods) {
+            if (method.isSynthetic()) {
+                continue;
+            }
             Assert.assertEquals("query", method.getName());
         }
     }

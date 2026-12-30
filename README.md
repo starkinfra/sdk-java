@@ -3582,7 +3582,7 @@ Amounts in a `Map` may be an `Integer` or a `Long`; any other type, such as a `D
 
 You can send TEDs to any institution registered at the Central Bank. Outbound requests are created with status "created" and queued for delivery to STR.
 
-**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
 
 ```java
 import com.starkinfra.*;
@@ -3694,7 +3694,7 @@ System.out.println(log);
 
 You can reverse, fully or partially, a TED your institution received. The original operation is identified by its `endToEndId`.
 
-**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
 
 ```java
 import com.starkinfra.*;
@@ -3759,6 +3759,7 @@ System.out.println(reversal);
 ### Query StrTedReversal logs
 
 Every change of a StrTedReversal creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
 
 ```java
 import com.starkinfra.*;
@@ -3794,7 +3795,7 @@ System.out.println(log);
 
 You can move funds between your own treasury accounts at the BCB: settlement, electronic and instant. The sender and receiver account types must be different.
 
-**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
 
 ```java
 import com.starkinfra.*;
@@ -3899,7 +3900,7 @@ You can send funds from your settlement account to a client account held at anot
 
 On an entity read from the API, `bankCode` is the ISPB of your institution and the destination is in `receiverBankCode`: never rebuild a request from a returned entity's `bankCode`.
 
-**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
 
 ```java
 import com.starkinfra.*;
@@ -4008,7 +4009,7 @@ You can transfer funds from your settlement account directly to another STR part
 
 On an entity read from the API, `bankCode` is the ISPB of your institution and the destination is in `receiverBankCode`: never rebuild a request from a returned entity's `bankCode`.
 
-**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
 
 ```java
 import com.starkinfra.*;
@@ -4112,7 +4113,7 @@ System.out.println(log);
 
 You can reverse, fully or partially, an institution request your institution received. The original operation is identified by its `endToEndId`.
 
-**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
 
 ```java
 import com.starkinfra.*;
@@ -4215,7 +4216,7 @@ System.out.println(log);
 
 You can register a judicial deposit ordered by a court decision. The `reconciliationId` is the judicial identifier of the court order, and the `receiverBankCode` is the institution that receives the deposit.
 
-**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
 
 ```java
 import com.starkinfra.*;
@@ -4323,7 +4324,7 @@ System.out.println(log);
 
 You can pay a charge the BCB issued to your institution. The charge is identified by the `endToEndId` of the corresponding StrBacenPaymentRequest, which you send as the `originalEndToEndId`. The externalId must be unique per participant.
 
-**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds` and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
 
 ```java
 import com.starkinfra.*;
@@ -4870,7 +4871,7 @@ for (StrInstitution institution : institutions){
 ### Process STR events
 
 The events of these subscriptions arrive typed, each with the Log of its resource: `str-ted-request.in`, `str-ted-request.out`, `str-ted-reversal.in`, `str-ted-reversal.out`, `str-external-request.in`, `str-external-request.out`, `str-institution-request.in`, `str-institution-request.out`, `str-institution-reversal.in`, `str-institution-reversal.out`, `str-internal-request.in`, `str-internal-request.out`, `str-judicial-request.out`, `str-bacen-payment`, `str-bacen-payment-request`, `str-internal-request-scheduler` and `bacen-user-permission-holmes`.
-A subscription whose name matches none of the event classes (names are matched by containment) keeps the log as a raw `JsonObject`, in an `Event.UnknownEvent`.
+Names are matched by containment, in a fixed order, so a subscription whose name contains one of these names (for example, the name with a suffix) arrives in that name's class; if its log has another shape, the read throws as described below. A subscription whose name contains none of the event names keeps the log as a raw `JsonObject`, in an `Event.UnknownEvent`.
 Before these classes existed, the same events arrived as an `Event.UnknownEvent`: code that checks `instanceof Event.UnknownEvent` or casts the log to `JsonObject` for these subscriptions must now read the typed log.
 
 ```java

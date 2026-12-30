@@ -267,7 +267,6 @@ public final class StrBacenPaymentRequest extends Resource {
             return Log.page(new HashMap<>(), null);
         }
 
-
         /**
          * Retrieve a specific StrBacenPaymentRequest.Log
          * <p>

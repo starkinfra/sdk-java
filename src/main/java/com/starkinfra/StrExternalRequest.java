@@ -280,7 +280,7 @@ public final class StrExternalRequest extends Resource {
      * Send a list of StrExternalRequest objects, or Maps with their input fields, for creation at the Stark Infra API.
      * <p>
      * A refusal is an InputErrors with at least one code in errors. After any other failure the requests may have been created:
-     * look the batch up with page by externalIds (never query), then resend only the missing ones with their same externalIds, never new ones.
+     * look the batch up with page by externalIds, following the cursor (never query), then resend only the missing ones with their same externalIds, never new ones.
      * A repeatedExternalId means that entity already exists, even on the first call.
      * See "Handling errors" in the README.
      * <p>
@@ -360,7 +360,6 @@ public final class StrExternalRequest extends Resource {
         public static Log.Page page() throws Exception {
             return Log.page(new HashMap<>(), null);
         }
-
 
         /**
          * Retrieve a specific StrExternalRequest.Log

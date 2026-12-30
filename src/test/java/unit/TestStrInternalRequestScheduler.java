@@ -322,6 +322,7 @@ public class TestStrInternalRequestScheduler {
         List<StrInternalRequestScheduler.Log> logs = drain(StrInternalRequestScheduler.Log.query(params, user));
 
         Assert.assertEquals("/v2/str-internal-request-scheduler/log", api.request(0).path);
+        Assert.assertEquals("GET", api.request(0).method);
         Map<String, String> expected = new TreeMap<>();
         expected.put("limit", "2");
         expected.put("after", "2022-01-01");
@@ -352,6 +353,9 @@ public class TestStrInternalRequestScheduler {
         expected.put("limit", "1");
         expected.put("cursor", "previous-0");
         Assert.assertEquals(expected, api.request(0).query);
+        Assert.assertEquals("GET", api.request(0).method);
+        Assert.assertEquals("/v2/str-internal-request-scheduler/log", api.request(0).path);
+        FakeApi.assertSigned(user, api.request(0));
     }
 
     @Test

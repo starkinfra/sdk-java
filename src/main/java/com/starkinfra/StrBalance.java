@@ -54,6 +54,7 @@ public final class StrBalance extends Resource {
      * This route is not paginated: it always returns every account at once.
      * An empty or short iteration does not prove that there is no balance, because the Core ends a query
      * silently on a network failure or a timeout. In that case, repeat the call.
+     * An HTTP error (400, 500, 502...) is raised by the iteration; see "Handling errors" in the README.
      * <p>
      * Parameters (optional):
      * @param user [Organization/Project object, default null]: Organization or Project object. Not necessary if Settings.user was set before function call

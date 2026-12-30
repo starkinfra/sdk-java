@@ -263,7 +263,7 @@ public final class StrTedReversal extends Resource {
      * Send a list of StrTedReversal objects, or Maps with their input fields, for creation at the Stark Infra API.
      * <p>
      * A refusal is an InputErrors with at least one code in errors. After any other failure the reversals may have been created:
-     * look the batch up with page by externalIds (never query), then resend only the missing ones with their same externalIds, never new ones.
+     * look the batch up with page by externalIds, following the cursor (never query), then resend only the missing ones with their same externalIds, never new ones.
      * A repeatedExternalId means that entity already exists, even on the first call.
      * See "Handling errors" in the README.
      * <p>

@@ -217,6 +217,7 @@ public class TestStrTedReversal {
         expected.put("externalIds", "my-reversal-1");
         Assert.assertEquals(expected, api.request(0).query);
         Assert.assertEquals("/v2/str-ted-reversal", api.request(0).path);
+        Assert.assertEquals("GET", api.request(0).method);
         FakeApi.assertSigned(user, api.request(0));
     }
 
@@ -299,6 +300,7 @@ public class TestStrTedReversal {
         List<StrTedReversal.Log> logs = drain(StrTedReversal.Log.query(params, user));
 
         Assert.assertEquals("/v2/str-ted-reversal/log", api.request(0).path);
+        Assert.assertEquals("GET", api.request(0).method);
         Map<String, String> expected = new TreeMap<>();
         expected.put("limit", "2");
         expected.put("after", "2022-01-01");
@@ -329,6 +331,9 @@ public class TestStrTedReversal {
         expected.put("limit", "1");
         expected.put("cursor", "previous-0");
         Assert.assertEquals(expected, api.request(0).query);
+        Assert.assertEquals("GET", api.request(0).method);
+        Assert.assertEquals("/v2/str-ted-reversal/log", api.request(0).path);
+        FakeApi.assertSigned(user, api.request(0));
     }
 
     @Test

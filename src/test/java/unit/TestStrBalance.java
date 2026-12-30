@@ -73,7 +73,12 @@ public class TestStrBalance {
 
     @Test
     public void testTheClassDeclaresOnlyQuery() throws Exception {
-        for (Method method : StrBalance.class.getDeclaredMethods()) {
+        Method[] methods = StrBalance.class.getDeclaredMethods();
+        Assert.assertTrue(methods.length > 0);
+        for (Method method : methods) {
+            if (method.isSynthetic()) {
+                continue;
+            }
             Assert.assertEquals("query", method.getName());
         }
     }
