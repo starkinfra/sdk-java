@@ -77,6 +77,8 @@ This SDK version is compatible with the Stark Infra API v2.
     - [StrBalance](#query-strbalances): Read the balances of your treasury accounts
     - [StrNotification](#query-strnotifications): Read the operational events STR published to your institution
     - [StrStatement](#create-a-strstatement): Request and download the statement of a treasury account
+    - [StrInternalRequestScheduler](#create-a-strinternalrequestscheduler): Schedule automatic movements between your treasury accounts
+    - [BacenUserPermissionHolmes](#create-bacenuserpermissionholmes): Query the permissions a tax id holds at the BCB
   - [Lending](#lending)
     - [CreditNote](#create-creditnotes): Create credit notes
     - [CreditPreview](#create-creditpreviews): Create credit previews
@@ -4633,6 +4635,210 @@ import java.nio.file.StandardCopyOption;
 InputStream chunk = StrStatement.chunk("9902000000000001", 1);
 
 Files.copy(chunk, Paths.get("str-statement-chunk-1.csv"), StandardCopyOption.REPLACE_EXISTING);
+```
+
+### Create a StrInternalRequestScheduler
+
+A StrInternalRequestScheduler registers at the BCB an automatic movement of funds between your own treasury accounts. Each institution holds a single scheduler.
+For each account, "settlement" and "electronic", send either the percentage (a string between "0" and "100") or the amount in cents, never both; at least one of the four values is required. The API checks both rules.
+
+**Note**: a scheduler has no `externalId`. After an error that is not a refusal, look the schedulers up with `page`, following the cursor, before creating another one; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.HashMap;
+
+HashMap<String, Object> data = new HashMap<>();
+data.put("settlementPercentage", "80");
+data.put("electronicAmount", 1000000);
+
+StrInternalRequestScheduler scheduler = StrInternalRequestScheduler.create(new StrInternalRequestScheduler(data));
+
+System.out.println(scheduler);
+```
+
+### Query StrInternalRequestSchedulers
+
+You can query your schedulers. An empty or short iteration does not prove that a scheduler does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("status", new String[] {"active"});
+
+Generator<StrInternalRequestScheduler> schedulers = StrInternalRequestScheduler.query(params);
+
+for (StrInternalRequestScheduler scheduler : schedulers){
+    System.out.println(scheduler);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrInternalRequestScheduler
+
+The API refuses the request while the scheduler is "created" or while an update is pending.
+
+```java
+import com.starkinfra.*;
+
+StrInternalRequestScheduler scheduler = StrInternalRequestScheduler.get("5629499534213120");
+
+System.out.println(scheduler);
+```
+
+### Update a StrInternalRequestScheduler
+
+The update replaces the whole configuration of both accounts: send every value you want to keep, because any value you omit is removed.
+The map is sent as you pass it, except that the SDK drops the keys whose value is `null`, so `null` does not clear a field; `""` and `0` are sent as they are.
+The change is queued to the BCB and takes effect once the BCB confirms it. The API refuses an update while the scheduler is "created" or a previous update is pending.
+
+**Note**: after an error that is not a refusal, look with `StrInternalRequestScheduler.Log.page`, filtered by the scheduler id, for an "updating" log created after your call before repeating it; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.HashMap;
+
+HashMap<String, Object> patchData = new HashMap<>();
+patchData.put("settlementPercentage", "50");
+patchData.put("electronicAmount", 1000000);
+
+StrInternalRequestScheduler scheduler = StrInternalRequestScheduler.update("5629499534213120", patchData);
+
+System.out.println(scheduler);
+```
+
+### Query StrInternalRequestScheduler logs
+
+Every change of a StrInternalRequestScheduler creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("types", new String[] {"active", "updating"});
+params.put("schedulerIds", new String[] {"5629499534213120"});
+
+Generator<StrInternalRequestScheduler.Log> logs = StrInternalRequestScheduler.Log.query(params);
+
+for (StrInternalRequestScheduler.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrInternalRequestScheduler log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrInternalRequestScheduler.Log log = StrInternalRequestScheduler.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create BacenUserPermissionHolmes
+
+A BacenUserPermissionHolmes queries the permissions a tax id holds at the BCB. It is created with status "created" and resolved asynchronously; the answer lands in `status`, `result` and `permissions`.
+Each item of `permissions` is a `Map<String, Object>` kept as the API sends it, with a "type" and a "result".
+
+**Note**: a query has no `externalId`. Send a tag unique to each call, and after an error that is not a refusal look the queries up with `page` filtered by that tag before calling again; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<BacenUserPermissionHolmes> holmes = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("taxId", "012.345.678-90");
+data.put("tags", new String[] {"onboarding-check-0001"});
+holmes.add(new BacenUserPermissionHolmes(data));
+
+holmes = BacenUserPermissionHolmes.create(holmes);
+
+for (BacenUserPermissionHolmes item : holmes){
+    System.out.println(item);
+}
+```
+
+### Query BacenUserPermissionHolmes
+
+You can query multiple permission queries according to filters. An empty or short iteration does not prove that a query does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("status", new String[] {"solved"});
+params.put("tags", new String[] {"onboarding-check-0001"});
+
+Generator<BacenUserPermissionHolmes> holmes = BacenUserPermissionHolmes.query(params);
+
+for (BacenUserPermissionHolmes item : holmes){
+    System.out.println(item);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a BacenUserPermissionHolmes
+
+After its creation, a permission query may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+BacenUserPermissionHolmes holmes = BacenUserPermissionHolmes.get("5203062548709376");
+
+System.out.println(holmes);
+```
+
+### Query BacenUserPermissionHolmes logs
+
+Every change of a BacenUserPermissionHolmes creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("types", new String[] {"solved", "failed"});
+params.put("holmesIds", new String[] {"5203062548709376"});
+
+Generator<BacenUserPermissionHolmes.Log> logs = BacenUserPermissionHolmes.Log.query(params);
+
+for (BacenUserPermissionHolmes.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a BacenUserPermissionHolmes log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+BacenUserPermissionHolmes.Log log = BacenUserPermissionHolmes.Log.get("5718398139318272");
+
+System.out.println(log);
 ```
 
 ## Lending
