@@ -64,6 +64,23 @@ This SDK version is compatible with the Stark Infra API v2.
     - [DynamicBrcode](#create-dynamicbrcodes): Create dynamic Pix BR Codes
     - [BrcodePreview](#create-brcodepreviews): Read data from BR Codes before paying them
     - [PixDispute](#create-pixdisputes): Create Pix Disputes
+  - [STR](#str)
+    - [StrTedRequest](#create-strtedrequests): Send TED transfers through STR
+    - [StrTedReversal](#create-strtedreversals): Reverse TED transfers received through STR
+    - [StrInternalRequest](#create-strinternalrequests): Move funds between your own treasury accounts
+    - [StrExternalRequest](#create-strexternalrequests): Send funds to a client account at another institution
+    - [StrInstitutionRequest](#create-strinstitutionrequests): Transfer funds to another STR participant
+    - [StrInstitutionReversal](#create-strinstitutionreversals): Reverse institution requests received through STR
+    - [StrJudicialRequest](#create-strjudicialrequests): Register judicial deposits
+    - [StrBacenPayment](#create-strbacenpayments): Pay a charge issued by the BCB
+    - [StrBacenPaymentRequest](#query-strbacenpaymentrequests): Read the charges the BCB issued to your institution
+    - [StrBalance](#query-strbalances): Read the balances of your treasury accounts
+    - [StrNotification](#query-strnotifications): Read the operational events STR published to your institution
+    - [StrStatement](#create-a-strstatement): Request and download the statement of a treasury account
+    - [StrInternalRequestScheduler](#create-a-strinternalrequestscheduler): Schedule automatic movements between your treasury accounts
+    - [BacenUserPermissionHolmes](#create-bacenuserpermissionholmes): Query the permissions a tax id holds at the BCB
+    - [StrInstitution](#query-strinstitutions): List the institutions that take part in the STR
+    - [STR events](#process-str-events): Process the webhook events of the STR resources
   - [Lending](#lending)
     - [CreditNote](#create-creditnotes): Create credit notes
     - [CreditPreview](#create-creditpreviews): Create credit previews
@@ -3555,6 +3572,1359 @@ PixDispute.Log log = PixDispute.Log.get("6532638269505536");
 System.out.println(log);
 ```
 
+## STR
+
+The STR resources move money through the Brazilian Central Bank's reserve transfer system. The SDK sends what you give it and the API validates it.
+Dates in the filters are strings in the format `"2022-01-01"`, lists in the filters are `List<String>` or `String[]`, the `tags` of a `Map` are a `String[]`, and amounts are in cents.
+Amounts in a `Map` may be an `Integer` or a `Long`; any other type, such as a `Double`, fails with a `ClassCastException` instead of being truncated.
+
+### Create StrTedRequests
+
+You can send TEDs to any institution registered at the Central Bank. Outbound requests are created with status "created" and queued for delivery to STR.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrTedRequest> requests = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-ted-1");
+data.put("senderAccountNumber", "76543-8");
+data.put("senderBranchCode", "1234");
+data.put("senderAccountType", "checking");
+data.put("senderName", "Jamie Lannister");
+data.put("senderTaxId", "012.345.678-90");
+data.put("receiverBankCode", "341");
+data.put("receiverAccountNumber", "12345-6");
+data.put("receiverBranchCode", "0001");
+data.put("receiverAccountType", "checking");
+data.put("receiverName", "Arya Stark");
+data.put("receiverTaxId", "123.456.789-09");
+data.put("description", "Invoice 1234");
+data.put("tags", new String[] {"invoice-1234"});
+requests.add(new StrTedRequest(data));
+
+requests = StrTedRequest.create(requests);
+
+for (StrTedRequest request : requests){
+    System.out.println(request);
+}
+```
+
+### Query StrTedRequests
+
+You can query multiple TED requests according to filters. An empty or short iteration does not prove that a TED request does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"invoice-1234"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-ted-1"});
+
+Generator<StrTedRequest> requests = StrTedRequest.query(params);
+
+for (StrTedRequest request : requests){
+    System.out.println(request);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrTedRequest
+
+After its creation, information on a TED request may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrTedRequest request = StrTedRequest.get("5155165527080960");
+
+System.out.println(request);
+```
+
+### Query StrTedRequest logs
+
+Every change of a StrTedRequest creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrTedRequest.Log> logs = StrTedRequest.Log.query(params);
+
+for (StrTedRequest.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrTedRequest log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrTedRequest.Log log = StrTedRequest.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrTedReversals
+
+You can reverse, fully or partially, a TED your institution received. The original operation is identified by its `endToEndId`.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrTedReversal> reversals = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-reversal-1");
+data.put("endToEndId", "STR20220101000000001");
+data.put("reason", "invalidAccount");
+data.put("description", "Wrong account");
+data.put("tags", new String[] {"reversals"});
+reversals.add(new StrTedReversal(data));
+
+reversals = StrTedReversal.create(reversals);
+
+for (StrTedReversal reversal : reversals){
+    System.out.println(reversal);
+}
+```
+
+### Query StrTedReversals
+
+You can query multiple TED reversals according to filters. An empty or short iteration does not prove that a TED reversal does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"reversals"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-reversal-1"});
+
+Generator<StrTedReversal> reversals = StrTedReversal.query(params);
+
+for (StrTedReversal reversal : reversals){
+    System.out.println(reversal);
+}
+```
+
+### Get a StrTedReversal
+
+After its creation, information on a TED reversal may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrTedReversal reversal = StrTedReversal.get("6280549418565632");
+
+System.out.println(reversal);
+```
+
+### Query StrTedReversal logs
+
+Every change of a StrTedReversal creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrTedReversal.Log> logs = StrTedReversal.Log.query(params);
+
+for (StrTedReversal.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrTedReversal log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrTedReversal.Log log = StrTedReversal.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrInternalRequests
+
+You can move funds between your own treasury accounts at the BCB: settlement, electronic and instant. The sender and receiver account types must be different.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrInternalRequest> requests = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-internal-1");
+data.put("senderAccountType", "settlement");
+data.put("receiverAccountType", "instant");
+data.put("description", "Fund instant account");
+data.put("tags", new String[] {"treasury"});
+requests.add(new StrInternalRequest(data));
+
+requests = StrInternalRequest.create(requests);
+
+for (StrInternalRequest request : requests){
+    System.out.println(request);
+}
+```
+
+### Query StrInternalRequests
+
+You can query multiple internal requests according to filters. An empty or short iteration does not prove that an internal request does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"treasury"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-internal-1"});
+
+Generator<StrInternalRequest> requests = StrInternalRequest.query(params);
+
+for (StrInternalRequest request : requests){
+    System.out.println(request);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrInternalRequest
+
+After its creation, information on an internal request may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrInternalRequest request = StrInternalRequest.get("4786893418053632");
+
+System.out.println(request);
+```
+
+### Query StrInternalRequest logs
+
+Every change of a StrInternalRequest creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrInternalRequest.Log> logs = StrInternalRequest.Log.query(params);
+
+for (StrInternalRequest.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrInternalRequest log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrInternalRequest.Log log = StrInternalRequest.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrExternalRequests
+
+You can send funds from your settlement account to a client account held at another institution. The `bankCode` is the institution of the client account.
+
+On an entity read from the API, `bankCode` is the ISPB of your institution and the destination is in `receiverBankCode`: never rebuild a request from a returned entity's `bankCode`.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrExternalRequest> requests = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-external-1");
+data.put("bankCode", "341");
+data.put("accountNumber", "12345-6");
+data.put("branchCode", "0001");
+data.put("accountType", "checking");
+data.put("name", "Stark Bank S.A.");
+data.put("taxId", "20.018.183/0001-80");
+data.put("description", "Treasury withdrawal");
+data.put("tags", new String[] {"treasury"});
+requests.add(new StrExternalRequest(data));
+
+requests = StrExternalRequest.create(requests);
+
+for (StrExternalRequest request : requests){
+    System.out.println(request);
+}
+```
+
+### Query StrExternalRequests
+
+You can query multiple external requests according to filters. An empty or short iteration does not prove that an external request does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"treasury"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-external-1"});
+
+Generator<StrExternalRequest> requests = StrExternalRequest.query(params);
+
+for (StrExternalRequest request : requests){
+    System.out.println(request);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrExternalRequest
+
+After its creation, information on an external request may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrExternalRequest request = StrExternalRequest.get("6613931466260480");
+
+System.out.println(request);
+```
+
+### Query StrExternalRequest logs
+
+Every change of a StrExternalRequest creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrExternalRequest.Log> logs = StrExternalRequest.Log.query(params);
+
+for (StrExternalRequest.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrExternalRequest log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrExternalRequest.Log log = StrExternalRequest.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrInstitutionRequests
+
+You can transfer funds from your settlement account directly to another STR participant, for an operational reason. The `bankCode` is the receiving institution.
+
+On an entity read from the API, `bankCode` is the ISPB of your institution and the destination is in `receiverBankCode`: never rebuild a request from a returned entity's `bankCode`.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrInstitutionRequest> requests = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-institution-1");
+data.put("bankCode", "341");
+data.put("reason", "settlementCorrection");
+data.put("reconciliationId", "adj-0001");
+data.put("description", "Settlement adjustment");
+data.put("tags", new String[] {"settlement"});
+requests.add(new StrInstitutionRequest(data));
+
+requests = StrInstitutionRequest.create(requests);
+
+for (StrInstitutionRequest request : requests){
+    System.out.println(request);
+}
+```
+
+### Query StrInstitutionRequests
+
+You can query multiple institution requests according to filters. An empty or short iteration does not prove that an institution request does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"settlement"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-institution-1"});
+
+Generator<StrInstitutionRequest> requests = StrInstitutionRequest.query(params);
+
+for (StrInstitutionRequest request : requests){
+    System.out.println(request);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrInstitutionRequest
+
+After its creation, information on an institution request may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrInstitutionRequest request = StrInstitutionRequest.get("5436617009618944");
+
+System.out.println(request);
+```
+
+### Query StrInstitutionRequest logs
+
+Every change of a StrInstitutionRequest creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrInstitutionRequest.Log> logs = StrInstitutionRequest.Log.query(params);
+
+for (StrInstitutionRequest.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrInstitutionRequest log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrInstitutionRequest.Log log = StrInstitutionRequest.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrInstitutionReversals
+
+You can reverse, fully or partially, an institution request your institution received. The original operation is identified by its `endToEndId`.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrInstitutionReversal> reversals = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-reversal-1");
+data.put("endToEndId", "STR20220101000000001");
+data.put("reason", "invalidAccount");
+data.put("description", "Wrong account");
+data.put("tags", new String[] {"reversals"});
+reversals.add(new StrInstitutionReversal(data));
+
+reversals = StrInstitutionReversal.create(reversals);
+
+for (StrInstitutionReversal reversal : reversals){
+    System.out.println(reversal);
+}
+```
+
+### Query StrInstitutionReversals
+
+You can query multiple institution reversals according to filters. An empty or short iteration does not prove that an institution reversal does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"reversals"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-reversal-1"});
+
+Generator<StrInstitutionReversal> reversals = StrInstitutionReversal.query(params);
+
+for (StrInstitutionReversal reversal : reversals){
+    System.out.println(reversal);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrInstitutionReversal
+
+After its creation, information on an institution reversal may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrInstitutionReversal reversal = StrInstitutionReversal.get("6280549418565632");
+
+System.out.println(reversal);
+```
+
+### Query StrInstitutionReversal logs
+
+Every change of a StrInstitutionReversal creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrInstitutionReversal.Log> logs = StrInstitutionReversal.Log.query(params);
+
+for (StrInstitutionReversal.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrInstitutionReversal log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrInstitutionReversal.Log log = StrInstitutionReversal.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrJudicialRequests
+
+You can register a judicial deposit ordered by a court decision. The `reconciliationId` is the judicial identifier of the court order, and the `receiverBankCode` is the institution that receives the deposit.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrJudicialRequest> requests = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 150000);
+data.put("externalId", "my-judicial-1");
+data.put("reconciliationId", "0001234567890");
+data.put("senderName", "Jamie Lannister");
+data.put("senderTaxId", "012.345.678-90");
+data.put("receiverBankCode", "001");
+data.put("senderAccountNumber", "76543-8");
+data.put("senderBranchCode", "1234");
+data.put("senderAccountType", "checking");
+data.put("description", "Court order 0001234");
+data.put("tags", new String[] {"court-order"});
+requests.add(new StrJudicialRequest(data));
+
+requests = StrJudicialRequest.create(requests);
+
+for (StrJudicialRequest request : requests){
+    System.out.println(request);
+}
+```
+
+### Query StrJudicialRequests
+
+You can query multiple judicial requests according to filters. An empty or short iteration does not prove that a judicial request does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"court-order"});
+params.put("endToEndIds", new String[] {"STR20220101000000001"});
+params.put("externalIds", new String[] {"my-judicial-1"});
+
+Generator<StrJudicialRequest> requests = StrJudicialRequest.query(params);
+
+for (StrJudicialRequest request : requests){
+    System.out.println(request);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrJudicialRequest
+
+After its creation, information on a judicial request may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrJudicialRequest request = StrJudicialRequest.get("4520103478542336");
+
+System.out.println(request);
+```
+
+### Query StrJudicialRequest logs
+
+Every change of a StrJudicialRequest creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrJudicialRequest.Log> logs = StrJudicialRequest.Log.query(params);
+
+for (StrJudicialRequest.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrJudicialRequest log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrJudicialRequest.Log log = StrJudicialRequest.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create StrBacenPayments
+
+You can pay a charge the BCB issued to your institution. The charge is identified by the `endToEndId` of the corresponding StrBacenPaymentRequest, which you send as the `originalEndToEndId`. The externalId must be unique per participant.
+
+**Note**: after an error that is not a refusal, look the batch up with `page` by `externalIds`, following the cursor, and resend only the missing ones with their same `externalId`s; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<StrBacenPayment> payments = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("amount", 12050);
+data.put("originalEndToEndId", "SLB20220101000000007");
+data.put("externalId", "my-bacen-payment-1");
+data.put("description", "STR fee");
+data.put("tags", new String[] {"fees"});
+payments.add(new StrBacenPayment(data));
+
+payments = StrBacenPayment.create(payments);
+
+for (StrBacenPayment payment : payments){
+    System.out.println(payment);
+}
+```
+
+### Query StrBacenPayments
+
+You can query multiple Bacen payments according to filters. An empty or short iteration does not prove that a Bacen payment does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"success"});
+params.put("tags", new String[] {"fees"});
+params.put("endToEndIds", new String[] {"STR20220101000000008"});
+params.put("externalIds", new String[] {"my-bacen-payment-1"});
+
+Generator<StrBacenPayment> payments = StrBacenPayment.query(params);
+
+for (StrBacenPayment payment : payments){
+    System.out.println(payment);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrBacenPayment
+
+After its creation, information on a Bacen payment may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrBacenPayment payment = StrBacenPayment.get("6755684520968192");
+
+System.out.println(payment);
+```
+
+### Query StrBacenPayment logs
+
+Every change of a StrBacenPayment creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"success", "failed"});
+
+Generator<StrBacenPayment.Log> logs = StrBacenPayment.Log.query(params);
+
+for (StrBacenPayment.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrBacenPayment log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrBacenPayment.Log log = StrBacenPayment.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Query StrBacenPaymentRequests
+
+A StrBacenPaymentRequest is a charge the BCB issues to your institution. It is created by inbound STR messages, so it is read only: pay it with a [StrBacenPayment](#create-strbacenpayments).
+You can query multiple charges according to filters. An empty or short iteration does not prove that a charge does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("status", new String[] {"created"});
+params.put("endToEndIds", new String[] {"SLB20220101000000007"});
+
+Generator<StrBacenPaymentRequest> requests = StrBacenPaymentRequest.query(params);
+
+for (StrBacenPaymentRequest request : requests){
+    System.out.println(request);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrBacenPaymentRequest
+
+After its arrival, information on a charge may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrBacenPaymentRequest request = StrBacenPaymentRequest.get("5981626624917504");
+
+System.out.println(request);
+```
+
+### Query StrBacenPaymentRequest logs
+
+Every change of a StrBacenPaymentRequest creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("types", new String[] {"created", "canceled"});
+
+Generator<StrBacenPaymentRequest.Log> logs = StrBacenPaymentRequest.Log.query(params);
+
+for (StrBacenPaymentRequest.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrBacenPaymentRequest log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrBacenPaymentRequest.Log log = StrBacenPaymentRequest.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Query StrBalances
+
+A StrBalance is the current balance of one of your treasury accounts at the BCB, either "settlement" or "electronic". It is read only.
+The route is not paginated: a single request returns every account. An empty or short iteration does not prove that there is no balance, because the Core ends a query silently on a network failure or a timeout; in that case, repeat the call.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+
+Generator<StrBalance> balances = StrBalance.query();
+
+for (StrBalance balance : balances){
+    System.out.println(balance);
+}
+```
+
+### Query StrNotifications
+
+A StrNotification is an operational event STR publishes to your institution, such as the session opening and closing or a published balance. It is read only.
+You can query multiple notifications according to filters. An empty or short iteration does not prove that a notification does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("after", "2022-01-01");
+params.put("before", "2022-01-31");
+params.put("referenceDate", "2022-01-01");
+params.put("types", new String[] {"strOpen", "strClose"});
+
+Generator<StrNotification> notifications = StrNotification.query(params);
+
+for (StrNotification notification : notifications){
+    System.out.println(notification);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+A number inside `metadata` arrives as a `Double`.
+
+### Get a StrNotification
+
+After its arrival, information on a notification may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrNotification notification = StrNotification.get("4644337115725824");
+
+System.out.println(notification);
+```
+
+### Create a StrStatement
+
+A StrStatement is the statement of one of your treasury accounts at the BCB, "settlement" or "electronic", for a given movement date.
+It is created with status "created" and filled asynchronously. Once it reaches "success", download it with `csv` or `chunk`.
+The `after` and `before` strings are sent as you write them, on the same movement date and not in the future; the API checks the window.
+
+**Note**: a statement has no `externalId`. After an error that is not a refusal, look the statements up with `page`, following the cursor, before creating another one; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.HashMap;
+
+HashMap<String, Object> data = new HashMap<>();
+data.put("type", "settlement");
+data.put("after", "2022-01-01T00:00:00+00:00");
+data.put("before", "2022-01-01T23:59:59+00:00");
+
+StrStatement statement = StrStatement.create(new StrStatement(data));
+
+System.out.println(statement);
+```
+
+### Query StrStatements
+
+You can query your statements, most recent first. An empty or short iteration does not prove that a statement does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+
+Generator<StrStatement> statements = StrStatement.query(params);
+
+for (StrStatement statement : statements){
+    System.out.println(statement);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrStatement
+
+After its creation, a statement may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrStatement statement = StrStatement.get("9902000000000001");
+
+System.out.println(statement);
+```
+
+### Get a StrStatement csv file
+
+Once the statement has status "success", you can download every chunk concatenated into a single gzipped CSV file.
+The whole file is read into memory. The HTTP client decompresses a response sent with `Content-Encoding: gzip` by itself, so the bytes arrive compressed or not depending on the server; otherwise they arrive as received.
+A file that starts with the bytes `0x1f 0x8b` is still gzip-compressed.
+
+```java
+import com.starkinfra.*;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+
+InputStream csv = StrStatement.csv("9902000000000001");
+
+Files.copy(csv, Paths.get("str-statement.csv"), StandardCopyOption.REPLACE_EXISTING);
+```
+
+### Get a StrStatement chunk
+
+A single chunk may be downloaded too. Chunks are numbered from 1 up to the statement's `chunkCount`.
+Like the csv file, a chunk may arrive gzip-compressed.
+
+```java
+import com.starkinfra.*;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+
+InputStream chunk = StrStatement.chunk("9902000000000001", 1);
+
+Files.copy(chunk, Paths.get("str-statement-chunk-1.csv"), StandardCopyOption.REPLACE_EXISTING);
+```
+
+### Create a StrInternalRequestScheduler
+
+A StrInternalRequestScheduler registers at the BCB an automatic movement of funds between your own treasury accounts. Each institution holds a single scheduler.
+For each account, "settlement" and "electronic", send either the percentage (a string between "0" and "100") or the amount in cents, never both; at least one of the four values is required. The API checks both rules.
+
+**Note**: a scheduler has no `externalId`. After an error that is not a refusal, look the schedulers up with `page`, following the cursor, before creating another one; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.HashMap;
+
+HashMap<String, Object> data = new HashMap<>();
+data.put("settlementPercentage", "80");
+data.put("electronicAmount", 1000000);
+
+StrInternalRequestScheduler scheduler = StrInternalRequestScheduler.create(new StrInternalRequestScheduler(data));
+
+System.out.println(scheduler);
+```
+
+### Query StrInternalRequestSchedulers
+
+You can query your schedulers. An empty or short iteration does not prove that a scheduler does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("status", new String[] {"active"});
+
+Generator<StrInternalRequestScheduler> schedulers = StrInternalRequestScheduler.query(params);
+
+for (StrInternalRequestScheduler scheduler : schedulers){
+    System.out.println(scheduler);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrInternalRequestScheduler
+
+The API refuses the request while the scheduler is "created" or while an update is pending.
+
+```java
+import com.starkinfra.*;
+
+StrInternalRequestScheduler scheduler = StrInternalRequestScheduler.get("5629499534213120");
+
+System.out.println(scheduler);
+```
+
+### Update a StrInternalRequestScheduler
+
+The update replaces the whole configuration of both accounts: send every value you want to keep, because any value you omit is removed.
+The map is sent as you pass it, except that the SDK drops the keys whose value is `null`, so `null` does not clear a field; `""` and `0` are sent as they are.
+The change is queued to the BCB and takes effect once the BCB confirms it. The API refuses an update while the scheduler is "created" or a previous update is pending.
+
+**Note**: after an error that is not a refusal, look with `StrInternalRequestScheduler.Log.page`, filtered by the scheduler id, for an "updating" log created after your call before repeating it; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.HashMap;
+
+HashMap<String, Object> patchData = new HashMap<>();
+patchData.put("settlementPercentage", "50");
+patchData.put("electronicAmount", 1000000);
+
+StrInternalRequestScheduler scheduler = StrInternalRequestScheduler.update("5629499534213120", patchData);
+
+System.out.println(scheduler);
+```
+
+### Query StrInternalRequestScheduler logs
+
+Every change of a StrInternalRequestScheduler creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("types", new String[] {"active", "updating"});
+params.put("schedulerIds", new String[] {"5629499534213120"});
+
+Generator<StrInternalRequestScheduler.Log> logs = StrInternalRequestScheduler.Log.query(params);
+
+for (StrInternalRequestScheduler.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a StrInternalRequestScheduler log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+StrInternalRequestScheduler.Log log = StrInternalRequestScheduler.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Create BacenUserPermissionHolmes
+
+A BacenUserPermissionHolmes queries the permissions a tax id holds at the BCB. It is created with status "created" and resolved asynchronously; the answer lands in `status`, `result` and `permissions`.
+Each item of `permissions` is a `Map<String, Object>` kept as the API sends it, with a "type" and a "result".
+
+**Note**: a query has no `externalId`. Send a tag unique to each call, and after an error that is not a refusal look the queries up with `page` filtered by that tag before calling again; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+List<BacenUserPermissionHolmes> holmes = new ArrayList<>();
+HashMap<String, Object> data = new HashMap<>();
+data.put("taxId", "012.345.678-90");
+data.put("tags", new String[] {"onboarding-check-0001"});
+holmes.add(new BacenUserPermissionHolmes(data));
+
+holmes = BacenUserPermissionHolmes.create(holmes);
+
+for (BacenUserPermissionHolmes item : holmes){
+    System.out.println(item);
+}
+```
+
+### Query BacenUserPermissionHolmes
+
+You can query multiple permission queries according to filters. An empty or short iteration does not prove that a query does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("status", new String[] {"solved"});
+params.put("tags", new String[] {"onboarding-check-0001"});
+
+Generator<BacenUserPermissionHolmes> holmes = BacenUserPermissionHolmes.query(params);
+
+for (BacenUserPermissionHolmes item : holmes){
+    System.out.println(item);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a BacenUserPermissionHolmes
+
+After its creation, a permission query may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+BacenUserPermissionHolmes holmes = BacenUserPermissionHolmes.get("5203062548709376");
+
+System.out.println(holmes);
+```
+
+### Query BacenUserPermissionHolmes logs
+
+Every change of a BacenUserPermissionHolmes creates a log with the type of the event, the snapshot of the entity at that moment and the errors reported for it.
+Each error has a `code` and a `message`: compare the code, never the message.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+params.put("types", new String[] {"solved", "failed"});
+params.put("holmesIds", new String[] {"5203062548709376"});
+
+Generator<BacenUserPermissionHolmes.Log> logs = BacenUserPermissionHolmes.Log.query(params);
+
+for (BacenUserPermissionHolmes.Log log : logs){
+    System.out.println(log);
+}
+```
+
+### Get a BacenUserPermissionHolmes log
+
+You can also get a specific log by its id.
+
+```java
+import com.starkinfra.*;
+
+BacenUserPermissionHolmes.Log log = BacenUserPermissionHolmes.Log.get("5718398139318272");
+
+System.out.println(log);
+```
+
+### Query StrInstitutions
+
+A StrInstitution is a financial institution that takes part in the STR. It is read only and has no id.
+The route is not paginated: one call returns the matching institutions up to `limit`, which can be as large as 10000, in a single request. Without `limit`, the default of the API applies, so pass `limit` to receive the whole list.
+An empty or short iteration does not prove that the list is empty, because the Core ends a query silently on a network failure or a timeout; in that case, repeat the call.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.Arrays;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10000);
+params.put("codes", Arrays.asList("341", "001"));
+params.put("search", "itau");
+
+Generator<StrInstitution> institutions = StrInstitution.query(params);
+
+for (StrInstitution institution : institutions){
+    System.out.println(institution);
+}
+```
+
+### Process STR events
+
+The events of these subscriptions arrive typed, each with the Log of its resource: `str-ted-request.in`, `str-ted-request.out`, `str-ted-reversal.in`, `str-ted-reversal.out`, `str-external-request.in`, `str-external-request.out`, `str-institution-request.in`, `str-institution-request.out`, `str-institution-reversal.in`, `str-institution-reversal.out`, `str-internal-request.in`, `str-internal-request.out`, `str-judicial-request.out`, `str-bacen-payment`, `str-bacen-payment-request`, `str-internal-request-scheduler` and `bacen-user-permission-holmes`.
+Names are matched by containment, in a fixed order, so a subscription whose name contains one of these names (for example, the name with a suffix) arrives in that name's class; if its log has another shape, the read throws as described below. A subscription whose name contains none of the event names keeps the log as a raw `JsonObject`, in an `Event.UnknownEvent`.
+Before these classes existed, the same events arrived as an `Event.UnknownEvent`: code that checks `instanceof Event.UnknownEvent` or casts the log to `JsonObject` for these subscriptions must now read the typed log.
+
+```java
+import com.starkinfra.*;
+
+Event event = Event.parse(content, signature);
+if (event instanceof Event.StrTedRequestEvent) {
+    StrTedRequest.Log log = ((Event.StrTedRequestEvent) event).log;
+    System.out.println(log.request);
+}
+else if (event instanceof Event.StrInternalRequestSchedulerEvent) {
+    StrInternalRequestScheduler.Log log = ((Event.StrInternalRequestSchedulerEvent) event).log;
+    System.out.println(log.scheduler);
+}
+else if (event instanceof Event.BacenUserPermissionHolmesEvent) {
+    BacenUserPermissionHolmes.Log log = ((Event.BacenUserPermissionHolmesEvent) event).log;
+    System.out.println(log.holmes);
+}
+```
+
+If the log of one of these events cannot be decoded (for example, a text in a numeric field), the method that reads it throws:
+
+- `Event.parse` and `Event.get` throw when they read the event;
+- `Event.page` throws, and the page and its cursor are lost;
+- `Event.query` yields the events before the faulty one and throws at it; it exposes no cursor, so to recover, switch to `Event.page`;
+- `Event.update` and `Event.delete` throw after the request was sent, so the change may already be applied. `Event.get` decodes the same log and throws too, so read the event raw with `Rest.getRaw("/event/" + id, user).content()` and check what was applied (for `update`, the `isDelivered` field) before repeating the call.
+
+To continue after a page that threw, repeat that same request raw, with the same params, including the `cursor` that was passed to `Event.page`. Handle the events of that page from the raw JSON, read the `cursor` from the raw body, and go on with `Event.page` from that cursor:
+
+```java
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.starkinfra.utils.Rest;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 100);
+params.put("cursor", cursor); // the cursor of the Event.page call that threw; null on the first page
+
+String content = Rest.getRaw("/event", params, user).content();
+JsonObject body = JsonParser.parseString(content).getAsJsonObject();
+for (JsonElement event : body.getAsJsonArray("events")) {
+    System.out.println(event); // the raw event, with the log as sent by the API
+}
+JsonElement next = body.get("cursor");
+String nextCursor = next == null || next.isJsonNull() ? null : next.getAsString();
+// when nextCursor is null there is no next page, so stop;
+// otherwise pass it as the "cursor" param of the next Event.page call
+```
+
+Narrowing `after` and `before` also skips the faulty event, but they are dates: every event created on the skipped days is skipped with it, and those days must then be read raw as above.
+
 ## Lending
 
 If you want to establish a lending operation, you can use Stark Infra to
@@ -5244,6 +6614,14 @@ is already rushing in to fix the mistake and get you back up to speed.
 
 __UnknownError__ will be raised if a request encounters an error that is
 neither __InputErrors__ nor an __InternalServerError__, such as connectivity problems.
+
+__Refusal or unknown outcome in STR__: a refusal is an `InputErrors` with at least one code in `errors`. Every other failure leaves the
+outcome of a `create` unknown, because the entities may have been created: an `InputErrors` without codes (a 400 whose body is not the API's list of errors),
+an `InternalServerError` (500), an `UnknownError` (502, 503 and any other status outside 2xx), an `IOException` on a dropped connection
+(a `SocketTimeoutException` on a timeout) and an exception thrown while reading the response. The last one includes a 2xx other than 200, which surfaces
+as a `NullPointerException`, or as an `AssertionError` when assertions are enabled, and a `catch (Exception)` does not catch the second case.
+After an unknown outcome, look the batch up with `page`, following the cursor, filtering by `externalIds`, and resend only the missing ones with their same `externalId`s, never new ones. If the lookup fails or you cannot confirm which entities were created, do not resend any requests until you can verify the outcome. `repeatedExternalId` means the entity already exists, even on the first call, because the HTTP client can resend a request. Do not use `query` for this lookup: it ends the iteration silently on a network failure or a timeout, so an empty or short iteration does not prove that an entity does not exist.
+`StrStatement`, `StrInternalRequestScheduler` and `BacenUserPermissionHolmes` have no `externalId`: their sections say what to look up.
 
 __InvalidSignatureError__ will be raised specifically by starkinfra.Event.parse()
 when the provided content and signature do not check out with the Stark Infra public
