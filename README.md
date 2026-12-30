@@ -76,6 +76,7 @@ This SDK version is compatible with the Stark Infra API v2.
     - [StrBacenPaymentRequest](#query-strbacenpaymentrequests): Read the charges the BCB issued to your institution
     - [StrBalance](#query-strbalances): Read the balances of your treasury accounts
     - [StrNotification](#query-strnotifications): Read the operational events STR published to your institution
+    - [StrStatement](#create-a-strstatement): Request and download the statement of a treasury account
   - [Lending](#lending)
     - [CreditNote](#create-creditnotes): Create credit notes
     - [CreditPreview](#create-creditpreviews): Create credit previews
@@ -4542,6 +4543,96 @@ import com.starkinfra.*;
 StrNotification notification = StrNotification.get("4644337115725824");
 
 System.out.println(notification);
+```
+
+### Create a StrStatement
+
+A StrStatement is the statement of one of your treasury accounts at the BCB, "settlement" or "electronic", for a given movement date.
+It is created with status "created" and filled asynchronously. Once it reaches "success", download it with `csv` or `chunk`.
+The `after` and `before` strings are sent as you write them, on the same movement date and not in the future; the API checks the window.
+
+**Note**: a statement has no `externalId`. After an error that is not a refusal, look the statements up with `page`, following the cursor, before creating another one; see [Handling errors](#handling-errors).
+
+```java
+import com.starkinfra.*;
+import java.util.HashMap;
+
+HashMap<String, Object> data = new HashMap<>();
+data.put("type", "settlement");
+data.put("after", "2022-01-01T00:00:00+00:00");
+data.put("before", "2022-01-01T23:59:59+00:00");
+
+StrStatement statement = StrStatement.create(new StrStatement(data));
+
+System.out.println(statement);
+```
+
+### Query StrStatements
+
+You can query your statements, most recent first. An empty or short iteration does not prove that a statement does not exist; to look one up after an unknown outcome, use `page`.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10);
+
+Generator<StrStatement> statements = StrStatement.query(params);
+
+for (StrStatement statement : statements){
+    System.out.println(statement);
+}
+```
+
+The `limit` must be an `Integer`: a `Long` fails with a `ClassCastException` when the iteration starts.
+
+### Get a StrStatement
+
+After its creation, a statement may be retrieved by its id.
+
+```java
+import com.starkinfra.*;
+
+StrStatement statement = StrStatement.get("9902000000000001");
+
+System.out.println(statement);
+```
+
+### Get a StrStatement csv file
+
+Once the statement has status "success", you can download every chunk concatenated into a single gzipped CSV file.
+The whole file is read into memory. The HTTP client decompresses a response sent with `Content-Encoding: gzip` by itself, so the bytes arrive compressed or not depending on the server; otherwise they arrive as received.
+A file that starts with the bytes `0x1f 0x8b` is still gzip-compressed.
+
+```java
+import com.starkinfra.*;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+
+InputStream csv = StrStatement.csv("9902000000000001");
+
+Files.copy(csv, Paths.get("str-statement.csv"), StandardCopyOption.REPLACE_EXISTING);
+```
+
+### Get a StrStatement chunk
+
+A single chunk may be downloaded too. Chunks are numbered from 1 up to the statement's `chunkCount`.
+Like the csv file, a chunk may arrive gzip-compressed.
+
+```java
+import com.starkinfra.*;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+
+InputStream chunk = StrStatement.chunk("9902000000000001", 1);
+
+Files.copy(chunk, Paths.get("str-statement-chunk-1.csv"), StandardCopyOption.REPLACE_EXISTING);
 ```
 
 ## Lending
