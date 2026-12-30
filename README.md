@@ -79,6 +79,7 @@ This SDK version is compatible with the Stark Infra API v2.
     - [StrStatement](#create-a-strstatement): Request and download the statement of a treasury account
     - [StrInternalRequestScheduler](#create-a-strinternalrequestscheduler): Schedule automatic movements between your treasury accounts
     - [BacenUserPermissionHolmes](#create-bacenuserpermissionholmes): Query the permissions a tax id holds at the BCB
+    - [StrInstitution](#query-strinstitutions): List the institutions that take part in the STR
   - [Lending](#lending)
     - [CreditNote](#create-creditnotes): Create credit notes
     - [CreditPreview](#create-creditpreviews): Create credit previews
@@ -4839,6 +4840,30 @@ import com.starkinfra.*;
 BacenUserPermissionHolmes.Log log = BacenUserPermissionHolmes.Log.get("5718398139318272");
 
 System.out.println(log);
+```
+
+### Query StrInstitutions
+
+A StrInstitution is a financial institution that takes part in the STR. It is read only and has no id.
+The route is not paginated: one call returns the matching institutions up to `limit`, which can be as large as 10000, in a single request. Without `limit`, the default of the API applies, so pass `limit` to receive the whole list.
+An empty or short iteration does not prove that the list is empty, because the Core ends a query silently on a network failure or a timeout; in that case, repeat the call.
+
+```java
+import com.starkinfra.*;
+import com.starkinfra.utils.Generator;
+import java.util.Arrays;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 10000);
+params.put("codes", Arrays.asList("341", "001"));
+params.put("search", "itau");
+
+Generator<StrInstitution> institutions = StrInstitution.query(params);
+
+for (StrInstitution institution : institutions){
+    System.out.println(institution);
+}
 ```
 
 ## Lending
