@@ -25,7 +25,7 @@ public class Event extends Resource {
      * id [string]: unique id returned when the event is created. ex: "5656565656565656"
      * created [string]: creation datetime for the notification event. ex: "2020-03-10 10:30:00.000000+00:00"
      * isDelivered [bool]: true if the event has been successfully delivered to the user url. ex: false
-     * subscription [string]: service that triggered this event. ex: "pix-key", "infraction-report"
+     * subscription [string]: service that triggered this event. ex: "pix-key". Options: "pix-request.in", "pix-request.out", "pix-reversal.in", "pix-reversal.out", "pix-key", "pix-claim", "pix-infraction", "pix-chargeback", "pix-dispute", "pix-pull-subscription", "pix-pull-request", "issuing-card", "issuing-invoice", "issuing-purchase", "credit-note", "business-identity", "str-ted-request.in", "str-ted-request.out", "str-ted-reversal.in", "str-ted-reversal.out", "str-external-request.in", "str-external-request.out", "str-institution-request.in", "str-institution-request.out", "str-institution-reversal.in", "str-institution-reversal.out", "str-internal-request.in", "str-internal-request.out", "str-judicial-request.out", "str-bacen-payment", "str-bacen-payment-request", "str-internal-request-scheduler", "bacen-user-permission-holmes". A subscription whose name matches none of the event classes (names are matched by containment) keeps the log as a raw JsonObject, in an Event.UnknownEvent
      * workspaceId [string]: ID of the Workspace that generated this event. Mostly used when multiple Workspaces have Webhooks registered to the same endpoint. ex: "4545454545454545"
      *
      */
@@ -47,7 +47,7 @@ public class Event extends Resource {
      * @param id [string]: unique id returned when the event is created. ex: "5656565656565656"
      * @param created [string]: creation datetime for the notification event. ex: "2020-03-10 10:30:00.000000+00:00"
      * @param isDelivered [bool]: true if the event has been successfully delivered to the user url. ex: false
-     * @param subscription [string]: service that triggered this event. ex: "pix-key", "infraction-report"
+     * @param subscription [string]: service that triggered this event. ex: "pix-key". Options: "pix-request.in", "pix-request.out", "pix-reversal.in", "pix-reversal.out", "pix-key", "pix-claim", "pix-infraction", "pix-chargeback", "pix-dispute", "pix-pull-subscription", "pix-pull-request", "issuing-card", "issuing-invoice", "issuing-purchase", "credit-note", "business-identity", "str-ted-request.in", "str-ted-request.out", "str-ted-reversal.in", "str-ted-reversal.out", "str-external-request.in", "str-external-request.out", "str-institution-request.in", "str-institution-request.out", "str-institution-reversal.in", "str-institution-reversal.out", "str-internal-request.in", "str-internal-request.out", "str-judicial-request.out", "str-bacen-payment", "str-bacen-payment-request", "str-internal-request-scheduler", "bacen-user-permission-holmes". A subscription whose name matches none of the event classes (names are matched by containment) keeps the log as a raw JsonObject, in an Event.UnknownEvent
      * @param workspaceId [string]: ID of the Workspace that generated this event. Mostly used when multiple Workspaces have Webhooks registered to the same endpoint. ex: "4545454545454545"
      */
     public Event(String created, Boolean isDelivered, String subscription, String id, String workspaceId
@@ -110,6 +110,40 @@ public class Event extends Resource {
             }
             if (stringType.contains("business-identity")) {
                 return context.deserialize(jsonObject, BusinessIdentityEvent.class);
+            }
+            // Longer names first: contains() would match str-internal-request inside the scheduler name, and str-bacen-payment inside the request name.
+            if (stringType.contains("str-ted-request")) {
+                return context.deserialize(jsonObject, StrTedRequestEvent.class);
+            }
+            if (stringType.contains("str-ted-reversal")) {
+                return context.deserialize(jsonObject, StrTedReversalEvent.class);
+            }
+            if (stringType.contains("str-external-request")) {
+                return context.deserialize(jsonObject, StrExternalRequestEvent.class);
+            }
+            if (stringType.contains("str-institution-request")) {
+                return context.deserialize(jsonObject, StrInstitutionRequestEvent.class);
+            }
+            if (stringType.contains("str-institution-reversal")) {
+                return context.deserialize(jsonObject, StrInstitutionReversalEvent.class);
+            }
+            if (stringType.contains("str-internal-request-scheduler")) {
+                return context.deserialize(jsonObject, StrInternalRequestSchedulerEvent.class);
+            }
+            if (stringType.contains("str-internal-request")) {
+                return context.deserialize(jsonObject, StrInternalRequestEvent.class);
+            }
+            if (stringType.contains("str-judicial-request")) {
+                return context.deserialize(jsonObject, StrJudicialRequestEvent.class);
+            }
+            if (stringType.contains("str-bacen-payment-request")) {
+                return context.deserialize(jsonObject, StrBacenPaymentRequestEvent.class);
+            }
+            if (stringType.contains("str-bacen-payment")) {
+                return context.deserialize(jsonObject, StrBacenPaymentEvent.class);
+            }
+            if (stringType.contains("bacen-user-permission-holmes")) {
+                return context.deserialize(jsonObject, BacenUserPermissionHolmesEvent.class);
             }
             return context.deserialize(jsonObject, UnknownEvent.class);
         }
@@ -241,6 +275,105 @@ public class Event extends Resource {
         }
     }
 
+    public final static class StrTedRequestEvent extends Event {
+        public StrTedRequest.Log log;
+
+        public StrTedRequestEvent(StrTedRequest.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrTedReversalEvent extends Event {
+        public StrTedReversal.Log log;
+
+        public StrTedReversalEvent(StrTedReversal.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrExternalRequestEvent extends Event {
+        public StrExternalRequest.Log log;
+
+        public StrExternalRequestEvent(StrExternalRequest.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrInstitutionRequestEvent extends Event {
+        public StrInstitutionRequest.Log log;
+
+        public StrInstitutionRequestEvent(StrInstitutionRequest.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrInstitutionReversalEvent extends Event {
+        public StrInstitutionReversal.Log log;
+
+        public StrInstitutionReversalEvent(StrInstitutionReversal.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrInternalRequestEvent extends Event {
+        public StrInternalRequest.Log log;
+
+        public StrInternalRequestEvent(StrInternalRequest.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrJudicialRequestEvent extends Event {
+        public StrJudicialRequest.Log log;
+
+        public StrJudicialRequestEvent(StrJudicialRequest.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrBacenPaymentEvent extends Event {
+        public StrBacenPayment.Log log;
+
+        public StrBacenPaymentEvent(StrBacenPayment.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrBacenPaymentRequestEvent extends Event {
+        public StrBacenPaymentRequest.Log log;
+
+        public StrBacenPaymentRequestEvent(StrBacenPaymentRequest.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class StrInternalRequestSchedulerEvent extends Event {
+        public StrInternalRequestScheduler.Log log;
+
+        public StrInternalRequestSchedulerEvent(StrInternalRequestScheduler.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
+    public final static class BacenUserPermissionHolmesEvent extends Event {
+        public BacenUserPermissionHolmes.Log log;
+
+        public BacenUserPermissionHolmesEvent(BacenUserPermissionHolmes.Log log, String created, Boolean isDelivered, String subscription, String id, String workspaceId) {
+            super(created, isDelivered, subscription, id, workspaceId);
+            this.log = log;
+        }
+    }
+
     public final static class UnknownEvent extends Event {
         public JsonObject log;
 
@@ -254,6 +387,7 @@ public class Event extends Resource {
      * Retrieve a specific notification Event
      * <p>
      * Receive a single notification Event object previously created in the Stark Infra API by passing its id
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param id [string]: object unique id. ex: "5656565656565656"
@@ -270,6 +404,7 @@ public class Event extends Resource {
      * Retrieve a specific notification Event
      * <p>
      * Receive a single notification Event object previously created in the Stark Infra API by passing its id
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param id [string]: object unique id. ex: "5656565656565656"
@@ -295,6 +430,7 @@ public class Event extends Resource {
      * <p>
      * Receive a generator of notification Event objects previously created in the Stark Infra API.
      * Use this function instead of page if you want to stream the objects without worrying about cursors and pagination.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the iteration throws at that event; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param params map of parameters for the query
@@ -316,6 +452,7 @@ public class Event extends Resource {
      * <p>
      * Receive a generator of notification Event objects previously created in the Stark Infra API.
      * Use this function instead of page if you want to stream the objects without worrying about cursors and pagination.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the iteration throws at that event; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param user [Organization/Project object, default null]: Organization or Project object. Not necessary if starkinfra.Settings.user was set before function call
@@ -333,6 +470,7 @@ public class Event extends Resource {
      * <p>
      * Receive a generator of notification Event objects previously created in the Stark Infra API.
      * Use this function instead of page if you want to stream the objects without worrying about cursors and pagination.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the iteration throws at that event; see "Process STR events" in the README.
      * <p>
      * Return:
      * @return generator of Event objects with updated attributes
@@ -347,6 +485,7 @@ public class Event extends Resource {
      * <p>
      * Receive a generator of notification Event objects previously created in the Stark Infra API.
      * Use this function instead of page if you want to stream the objects without worrying about cursors and pagination.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the iteration throws at that event; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param params map of parameters for the query
@@ -424,6 +563,7 @@ public class Event extends Resource {
      * <p>
      * Receive a list of up to 100 Event objects previously created in the Stark Infra API and the cursor to the next page.
      * Use this function instead of query if you want to manually page your requests.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws and the page and its cursor are lost; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param params map of parameters for the query
@@ -448,6 +588,7 @@ public class Event extends Resource {
      * <p>
      * Receive a list of up to 100 Event objects previously created in the Stark Infra API and the cursor to the next page.
      * Use this function instead of query if you want to manually page your requests.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws and the page and its cursor are lost; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param user [Organization/Project object, default null]: Organization or Project object. Not necessary if starkinfra.Settings.user was set before function call
@@ -467,6 +608,7 @@ public class Event extends Resource {
      * <p>
      * Receive a list of up to 100 Event objects previously created in the Stark Infra API and the cursor to the next page.
      * Use this function instead of query if you want to manually page your requests.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws and the page and its cursor are lost; see "Process STR events" in the README.
      * <p>
      * Return:
      * @return Event.Page object:
@@ -483,6 +625,7 @@ public class Event extends Resource {
      * <p>
      * Receive a list of up to 100 Event objects previously created in the Stark Infra API and the cursor to the next page.
      * Use this function instead of query if you want to manually page your requests.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws and the page and its cursor are lost; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param params map of parameters for the query
@@ -518,6 +661,7 @@ public class Event extends Resource {
      * Delete notification Events
      * <p>
      * Delete a list of notification Event entities previously created in the Stark Infra API
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws after the request was sent, so the event may already be deleted. Event.get decodes the same log, so read the event raw with Rest.getRaw and check what was applied before repeating the call; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param id [string]: Event unique id. ex: "5656565656565656"
@@ -534,6 +678,7 @@ public class Event extends Resource {
      * Delete notification Events
      * <p>
      * Delete a list of notification Event entities previously created in the Stark Infra API
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws after the request was sent, so the event may already be deleted. Event.get decodes the same log, so read the event raw with Rest.getRaw and check what was applied before repeating the call; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param id [string]: Event unique id. ex: "5656565656565656"
@@ -558,6 +703,7 @@ public class Event extends Resource {
      * <p>
      * Update notification Event by passing id.
      * If isDelivered is True, the event will no longer be returned on queries with isDelivered=False.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws after the request was sent, so the change may already be applied. Event.get decodes the same log, so read the event raw with Rest.getRaw and check what was applied before repeating the call; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param id [string]: Event unique ids. ex: "5656565656565656"
@@ -577,6 +723,7 @@ public class Event extends Resource {
      * <p>
      * Update notification Event by passing id.
      * If isDelivered is True, the event will no longer be returned on queries with isDelivered=false.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws after the request was sent, so the change may already be applied. Event.get decodes the same log, so read the event raw with Rest.getRaw and check what was applied before repeating the call; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param id [string]: Event unique ids. ex: "5656565656565656"
@@ -605,6 +752,7 @@ public class Event extends Resource {
      * Create a single Event object received from event listening at subscribed user endpoint.
      * If the provided digital signature does not check out with the Stark public key, a
      * com.starkcore.error.InvalidSignatureError will be raised.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param content [String]: response content from request received at user endpoint (not parsed)
@@ -634,6 +782,7 @@ public class Event extends Resource {
      * Create a single Event object received from event listening at subscribed user endpoint.
      * If the provided digital signature does not check out with the Stark public key, a
      * com.starkcore.error.InvalidSignatureError will be raised.
+     * If the log of a STR or BacenUserPermissionHolmes event cannot be decoded, the method throws; see "Process STR events" in the README.
      * <p>
      * Parameters:
      * @param content [String]: response content from request received at user endpoint (not parsed)

@@ -80,6 +80,7 @@ This SDK version is compatible with the Stark Infra API v2.
     - [StrInternalRequestScheduler](#create-a-strinternalrequestscheduler): Schedule automatic movements between your treasury accounts
     - [BacenUserPermissionHolmes](#create-bacenuserpermissionholmes): Query the permissions a tax id holds at the BCB
     - [StrInstitution](#query-strinstitutions): List the institutions that take part in the STR
+    - [STR events](#process-str-events): Process the webhook events of the STR resources
   - [Lending](#lending)
     - [CreditNote](#create-creditnotes): Create credit notes
     - [CreditPreview](#create-creditpreviews): Create credit previews
@@ -4865,6 +4866,63 @@ for (StrInstitution institution : institutions){
     System.out.println(institution);
 }
 ```
+
+### Process STR events
+
+The events of these subscriptions arrive typed, each with the Log of its resource: `str-ted-request.in`, `str-ted-request.out`, `str-ted-reversal.in`, `str-ted-reversal.out`, `str-external-request.in`, `str-external-request.out`, `str-institution-request.in`, `str-institution-request.out`, `str-institution-reversal.in`, `str-institution-reversal.out`, `str-internal-request.in`, `str-internal-request.out`, `str-judicial-request.out`, `str-bacen-payment`, `str-bacen-payment-request`, `str-internal-request-scheduler` and `bacen-user-permission-holmes`.
+A subscription whose name matches none of the event classes (names are matched by containment) keeps the log as a raw `JsonObject`, in an `Event.UnknownEvent`.
+Before these classes existed, the same events arrived as an `Event.UnknownEvent`: code that checks `instanceof Event.UnknownEvent` or casts the log to `JsonObject` for these subscriptions must now read the typed log.
+
+```java
+import com.starkinfra.*;
+
+Event event = Event.parse(content, signature);
+if (event instanceof Event.StrTedRequestEvent) {
+    StrTedRequest.Log log = ((Event.StrTedRequestEvent) event).log;
+    System.out.println(log.request);
+}
+else if (event instanceof Event.StrInternalRequestSchedulerEvent) {
+    StrInternalRequestScheduler.Log log = ((Event.StrInternalRequestSchedulerEvent) event).log;
+    System.out.println(log.scheduler);
+}
+else if (event instanceof Event.BacenUserPermissionHolmesEvent) {
+    BacenUserPermissionHolmes.Log log = ((Event.BacenUserPermissionHolmesEvent) event).log;
+    System.out.println(log.holmes);
+}
+```
+
+If the log of one of these events cannot be decoded (for example, a text in a numeric field), the method that reads it throws:
+
+- `Event.parse` and `Event.get` throw when they read the event;
+- `Event.page` throws, and the page and its cursor are lost;
+- `Event.query` yields the events before the faulty one and throws at it; it exposes no cursor, so to recover, switch to `Event.page`;
+- `Event.update` and `Event.delete` throw after the request was sent, so the change may already be applied. `Event.get` decodes the same log and throws too, so read the event raw with `Rest.getRaw("/event/" + id, user).content()` and check what was applied (for `update`, the `isDelivered` field) before repeating the call.
+
+To continue after a page that threw, repeat that same request raw, with the same params, including the `cursor` that was passed to `Event.page`. Handle the events of that page from the raw JSON, read the `cursor` from the raw body, and go on with `Event.page` from that cursor:
+
+```java
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.starkinfra.utils.Rest;
+import java.util.HashMap;
+
+HashMap<String, Object> params = new HashMap<>();
+params.put("limit", 100);
+params.put("cursor", cursor); // the cursor of the Event.page call that threw; null on the first page
+
+String content = Rest.getRaw("/event", params, user).content();
+JsonObject body = JsonParser.parseString(content).getAsJsonObject();
+for (JsonElement event : body.getAsJsonArray("events")) {
+    System.out.println(event); // the raw event, with the log as sent by the API
+}
+JsonElement next = body.get("cursor");
+String nextCursor = next == null || next.isJsonNull() ? null : next.getAsString();
+// when nextCursor is null there is no next page, so stop;
+// otherwise pass it as the "cursor" param of the next Event.page call
+```
+
+Narrowing `after` and `before` also skips the faulty event, but they are dates: every event created on the skipped days is skipped with it, and those days must then be read raw as above.
 
 ## Lending
 

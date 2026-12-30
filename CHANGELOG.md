@@ -21,6 +21,10 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 - StrStatement resource with csv and chunk downloads
 - StrInternalRequestScheduler and BacenUserPermissionHolmes resources, each with its logs
 - StrInstitution resource
+- Event classes for the logs of the STR subscriptions and of bacen-user-permission-holmes: StrTedRequestEvent, StrTedReversalEvent, StrExternalRequestEvent, StrInstitutionRequestEvent, StrInstitutionReversalEvent, StrInternalRequestEvent, StrJudicialRequestEvent, StrBacenPaymentEvent, StrBacenPaymentRequestEvent, StrInternalRequestSchedulerEvent and BacenUserPermissionHolmesEvent
+### Changed
+- the events of the STR subscriptions and of bacen-user-permission-holmes, which arrived as UnknownEvent with the raw log, now arrive in their own classes with the log typed; code that checks for UnknownEvent or reads the log as a JsonObject for them must change
+- a log of these subscriptions that does not decode now makes Event.parse, get, page, query, update and delete throw (before, the raw JsonObject always decoded); see the README section "Process STR events"
 
 ## [0.27.0] - 2026-12-18
 ### Changed
